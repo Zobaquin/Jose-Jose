@@ -68,7 +68,7 @@ export function Dashboard() {
         description: "Your home location has been set on the map.",
       });
     } catch(error: any) {
-        console.error("Failed to set address:", error);
+        console.error("Error in handleAddressSet:", error);
         toast({
             variant: "destructive",
             title: "Error Setting Address",
