@@ -215,14 +215,6 @@ export const GridMap: FC<GridMapProps> = ({
           </Marker>
         ))}
 
-        {homeLocation && (
-           <Marker longitude={homeLocation.lng} latitude={homeLocation.lat}>
-             <Pin color="#fb923c" className="z-20">
-               <Home className="h-5 w-5 text-white" />
-             </Pin>
-           </Marker>
-        )}
-
         {selectedEntity && (
           <Popup
             longitude={selectedEntity.location.lng}
@@ -256,6 +248,14 @@ export const GridMap: FC<GridMapProps> = ({
           <Source id="rerouting-source" type="geojson" data={reroutingGeoJSON}>
             <Layer {...lineLayer} />
           </Source>
+        )}
+        
+        {homeLocation && (
+           <Marker longitude={homeLocation.lng} latitude={homeLocation.lat}>
+             <Pin color="#fb923c" className="w-9 h-9">
+               <Home className="h-5 w-5 text-white" />
+             </Pin>
+           </Marker>
         )}
       </Map>
     </div>
