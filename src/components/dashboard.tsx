@@ -21,6 +21,7 @@ import { point } from '@turf/helpers';
 
 const NEARBY_RADIUS_KM = 10;
 const SIMULATION_INTERVAL_MS = 100000; // 10s visualization + 90s pause
+const VISUALIZATION_DURATION_MS = 10000; // 10s
 const PROGRESS_UPDATE_INTERVAL_MS = 100;
 const DRAIN_INTERVAL_MS = 3000; // Battery drains every 3 seconds
 const DRAIN_AMOUNT = 2; // Battery drains by 2% each time
@@ -33,6 +34,7 @@ export function Dashboard() {
   );
   const [reroutingPlan, setReroutingPlan] =
     useState<OptimizeEnergyReroutingOutput | null>(null);
+  const [showOptimizationNotification, setShowOptimizationNotification] = useState(false);
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
   const [simulationProgress, setSimulationProgress] = useState(0);
   
@@ -199,6 +201,10 @@ export function Dashboard() {
       };
       const result = await optimizeEnergyRerouting(input);
       setReroutingPlan(result);
+      setShowOptimizationNotification(true);
+      setTimeout(() => {
+        setShowOptimizationNotification(false);
+      }, VISUALIZATION_DURATION_MS);
     } catch (error) {
       console.error('AI optimization failed:', error);
     }
@@ -294,6 +300,7 @@ export function Dashboard() {
               center={center}
               hoveredEntityId={hoveredEntityId}
               homeLocation={userProfile?.homeLocation}
+              showOptimizationNotification={showOptimizationNotification}
             />
           </main>
         </div>

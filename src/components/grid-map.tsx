@@ -44,6 +44,7 @@ interface GridMapProps {
   center: Location;
   hoveredEntityId: string | null;
   homeLocation?: Location | null;
+  showOptimizationNotification: boolean;
 }
 
 const getEntityIcon = (entity: Entity) => {
@@ -166,6 +167,7 @@ export const GridMap: FC<GridMapProps> = ({
   center,
   hoveredEntityId,
   homeLocation,
+  showOptimizationNotification,
 }) => {
   const apiKey = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
@@ -388,7 +390,7 @@ export const GridMap: FC<GridMapProps> = ({
           </Source>
         )}
       </Map>
-       {reroutingPlan && (
+       {showOptimizationNotification && (
         <div className="absolute bottom-4 right-4 z-10">
           <Card className="max-w-sm">
             <CardHeader>
