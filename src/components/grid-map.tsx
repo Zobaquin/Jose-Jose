@@ -122,33 +122,34 @@ const GeocoderControl = (props: {
 
 
 const HomeMarker = ({ homeLocation }: { homeLocation: Location }) => {
-  const mapRef = useMap();
-  const markerContainer = useMemo(() => {
-    const el = document.createElement('div');
-    return el;
-  }, []);
-
-  useEffect(() => {
-    if (!mapRef?.current || !homeLocation) return;
-    const map = mapRef.current.getMap();
-
-    const marker = new mapboxgl.Marker({
-      element: markerContainer,
-    })
-      .setLngLat([homeLocation.lng, homeLocation.lat])
-      .addTo(map);
-
-    return () => {
-      marker.remove();
-    };
-  }, [mapRef, homeLocation, markerContainer]);
-
-  return createPortal(
-    <Pin color="#fb923c" className="w-9 h-9">
-      <Home className="h-5 w-5 text-white" />
-    </Pin>,
-    markerContainer
-  );
+    const mapRef = useMap();
+    const markerContainer = useMemo(() => {
+      const el = document.createElement('div');
+      return el;
+    }, []);
+  
+    useEffect(() => {
+      if (!mapRef?.current || !homeLocation) return;
+      const map = mapRef.current.getMap();
+  
+      const marker = new mapboxgl.Marker({
+        element: markerContainer,
+        zIndex: 10
+      })
+        .setLngLat([homeLocation.lng, homeLocation.lat])
+        .addTo(map);
+  
+      return () => {
+        marker.remove();
+      };
+    }, [mapRef, homeLocation, markerContainer]);
+  
+    return createPortal(
+      <Pin color="#fb923c" className="w-10 h-10">
+        <Home className="h-6 w-6 text-white" />
+      </Pin>,
+      markerContainer
+    );
 };
 
 export const GridMap: FC<GridMapProps> = ({
@@ -191,8 +192,8 @@ export const GridMap: FC<GridMapProps> = ({
     });
   }, [toast]);
   
-  const handleSelectResult = useCallback((e: any) => {
-    onAddressSelect(e.result.place_name, e.result.center)
+  const handleSelectResult = useCallback((result: any) => {
+    onAddressSelect(result.place_name, result.center);
     setGeocoderResults([]);
   }, [onAddressSelect]);
 
@@ -302,7 +303,7 @@ export const GridMap: FC<GridMapProps> = ({
         <GeocoderControl
             mapboxAccessToken={apiKey}
             position="top-right"
-            onResult={handleSelectResult}
+            onResult={(e) => handleSelectResult(e.result)}
             onResults={(e) => setGeocoderResults(e.features)}
             onClear={() => setGeocoderResults([])}
             onError={handleGeocodeError}
@@ -330,8 +331,7 @@ export const GridMap: FC<GridMapProps> = ({
             latitude={result.center[1]}
             onClick={(e) => {
               e.originalEvent.stopPropagation();
-              onAddressSelect(result.place_name, result.center);
-              setGeocoderResults([]);
+              handleSelectResult(result);
             }}
           >
             <Pin color="#808080" isHovered={true}>
@@ -406,5 +406,7 @@ function useMap() {
   // we return the ref so we can pass it to the Map component
   return mapRef;
 }
+
+    
 
     
