@@ -20,7 +20,7 @@ import turfDistance from '@turf/distance';
 import { point } from '@turf/helpers';
 
 const NEARBY_RADIUS_KM = 10;
-const SIMULATION_INTERVAL_MS = 10000; // 10 seconds
+const SIMULATION_INTERVAL_MS = 100000; // 10s visualization + 90s pause
 const PROGRESS_UPDATE_INTERVAL_MS = 100;
 const DRAIN_INTERVAL_MS = 3000; // Battery drains every 3 seconds
 const DRAIN_AMOUNT = 2; // Battery drains by 2% each time
@@ -222,13 +222,12 @@ export function Dashboard() {
   
       if (!isMounted) return;
   
-      // Reset and start the progress timer for the pause
       setSimulationProgress(0);
       const startTime = Date.now();
       
       progressInterval = setInterval(() => {
         if (!isMounted) {
-          clearInterval(progressInterval as NodeJS.Timeout);
+          if(progressInterval) clearInterval(progressInterval);
           return;
         }
         
@@ -237,15 +236,13 @@ export function Dashboard() {
         setSimulationProgress(progress);
         
         if (progress >= 100) {
-          clearInterval(progressInterval as NodeJS.Timeout);
+          if(progressInterval) clearInterval(progressInterval);
           progressInterval = null;
-          // When progress is complete, schedule the next cycle
-          simulationTimeout = setTimeout(runSimulationCycle, 0); // Run next cycle immediately
+          simulationTimeout = setTimeout(runSimulationCycle, 0);
         }
       }, PROGRESS_UPDATE_INTERVAL_MS);
     };
   
-    // Start the very first cycle after a short delay
     simulationTimeout = setTimeout(runSimulationCycle, 5000);
   
     return cleanup;

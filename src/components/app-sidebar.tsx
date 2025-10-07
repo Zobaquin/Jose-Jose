@@ -191,7 +191,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
 
       <SidebarFooter className="border-t p-4 space-y-2">
         <p className="text-xs text-muted-foreground text-center">
-          Next simulation starting...
+          Siguiente simulación en progreso...
         </p>
         <Progress value={simulationProgress} />
       </SidebarFooter>
