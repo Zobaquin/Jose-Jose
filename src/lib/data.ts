@@ -36,6 +36,41 @@ export const initialFarms: Farm[] = [
     capacity: 75,
     status: "online",
   },
+  {
+    id: "farm-6",
+    name: "Zeta Hydro",
+    location: { lat: 37.8, lng: -122.47 },
+    capacity: 110,
+    status: "online",
+  },
+  {
+    id: "farm-7",
+    name: "Eta Biomass",
+    location: { lat: 37.75, lng: -122.4 },
+    capacity: 65,
+    status: "online",
+  },
+  {
+    id: "farm-8",
+    name: "Theta South Solar",
+    location: { lat: 37.71, lng: -122.41 },
+    capacity: 85,
+    status: "online",
+  },
+  {
+    id: "farm-9",
+    name: "Iota Wind Park",
+    location: { lat: 37.705, lng: -122.45 },
+    capacity: 95,
+    status: "online",
+  },
+  {
+    id: "farm-10",
+    name: "Kappa Fields",
+    location: { lat: 37.72, lng: -122.46 },
+    capacity: 70,
+    status: "online",
+  },
 ];
 
 export const initialBatteries: Battery[] = [
@@ -78,6 +113,46 @@ export const initialBatteries: Battery[] = [
     level: 80,
     status: "idle",
     farmId: "farm-5",
+  },
+  {
+    id: "battery-6",
+    name: "Presidio Power Pack",
+    location: { lat: 37.805, lng: -122.46 },
+    level: 88,
+    status: "idle",
+    farmId: "farm-6",
+  },
+  {
+    id: "battery-7",
+    name: "Mission District Storage",
+    location: { lat: 37.755, lng: -122.415 },
+    level: 92,
+    status: "idle",
+    farmId: "farm-7",
+  },
+  {
+    id: "battery-8",
+    name: "Crocker-Amazon Reserve",
+    location: { lat: 37.715, lng: -122.425 },
+    level: 80,
+    status: "idle",
+    farmId: "farm-8",
+  },
+  {
+    id: "battery-9",
+    name: "Lake Merced Backup",
+    location: { lat: 37.72, lng: -122.49 },
+    level: 85,
+    status: "idle",
+    farmId: "farm-9",
+  },
+  {
+    id: "battery-10",
+    name: "Bayview Power Hub",
+    location: { lat: 37.725, lng: -122.39 },
+    level: 88,
+    status: "idle",
+    farmId: "farm-10",
   },
 ];
 
