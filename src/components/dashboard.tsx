@@ -208,7 +208,7 @@ export function Dashboard() {
     let isMounted = true;
     let simulationTimeout: NodeJS.Timeout | null = null;
     let progressInterval: NodeJS.Timeout | null = null;
-
+  
     const cleanup = () => {
       isMounted = false;
       if (simulationTimeout) clearTimeout(simulationTimeout);
@@ -219,39 +219,36 @@ export function Dashboard() {
       if (!isMounted) return;
   
       await handleSimulateDisruption();
-
+  
       if (!isMounted) return;
-      
-      // Start progress bar after simulation is complete
-      if (progressInterval) clearInterval(progressInterval);
+  
+      // Reset and start the progress timer for the pause
       setSimulationProgress(0);
-
       const startTime = Date.now();
+      
       progressInterval = setInterval(() => {
         if (!isMounted) {
-          clearInterval(progressInterval!);
+          clearInterval(progressInterval as NodeJS.Timeout);
           return;
         }
+        
         const elapsedTime = Date.now() - startTime;
         const progress = Math.min(100, (elapsedTime / SIMULATION_INTERVAL_MS) * 100);
         setSimulationProgress(progress);
         
         if (progress >= 100) {
-          clearInterval(progressInterval!);
-          // Schedule next simulation only after progress is 100%
-          if (simulationTimeout) clearTimeout(simulationTimeout);
+          clearInterval(progressInterval as NodeJS.Timeout);
+          progressInterval = null;
+          // When progress is complete, schedule the next cycle
           simulationTimeout = setTimeout(runSimulationCycle, 0); // Run next cycle immediately
         }
       }, PROGRESS_UPDATE_INTERVAL_MS);
     };
   
-    // Start the first cycle
-    const initialTimeoutId = setTimeout(runSimulationCycle, 5000); 
+    // Start the very first cycle after a short delay
+    simulationTimeout = setTimeout(runSimulationCycle, 5000);
   
-    return () => {
-      cleanup();
-      clearTimeout(initialTimeoutId);
-    };
+    return cleanup;
   }, [handleSimulateDisruption]);
 
 
