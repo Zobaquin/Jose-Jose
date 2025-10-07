@@ -73,9 +73,9 @@ const getPinColor = (entity: Entity) => {
   }
   if (entity.type === 'location') {
     const powerLevel = entity.powerLevel || 0;
-    if (powerLevel > 70) return '#dc2626'; // red (high demand, or fully powered)
+    if (powerLevel > 70) return '#16a34a'; // green
     if (powerLevel > 30) return '#f97316'; // orange
-    return '#6b7280'; // grey (low power)
+    return '#dc2626'; // red
   }
   return '#888888'; // default grey
 };
@@ -107,7 +107,7 @@ const connectionLineLayer: LineLayer = {
         'case',
         ['!=', ['get', 'status'], 'online'],
         ['literal', [2, 2]],
-        ['literal', [1, 0]]
+        ['literal', [1,0]]
       ]
     }
   };
@@ -122,22 +122,33 @@ const batteryLocationConnectionLineLayer: LineLayer = {
     }
 };
 
-const HomeMarker = ({ homeLocation, map }: { homeLocation: Location, map: mapboxgl.Map | null }) => {
+const HomeMarker = ({ homeLocation, mapRef }: { homeLocation: Location, mapRef: React.RefObject<MapRef> }) => {
   const markerRef = useRef<mapboxgl.Marker | null>(null);
   const elRef = useRef(document.createElement('div'));
 
   useEffect(() => {
-    if (map && !markerRef.current) {
-      markerRef.current = new mapboxgl.Marker(elRef.current)
-        .setLngLat([homeLocation.lng, homeLocation.lat])
-        .addTo(map);
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+
+    const addMarker = () => {
+      if (!markerRef.current) {
+        markerRef.current = new mapboxgl.Marker(elRef.current)
+          .setLngLat([homeLocation.lng, homeLocation.lat])
+          .addTo(map);
+      }
+    };
+
+    if (map.isStyleLoaded()) {
+      addMarker();
+    } else {
+      map.once('load', addMarker);
     }
     
     return () => {
       markerRef.current?.remove();
       markerRef.current = null;
     }
-  }, [map, homeLocation]);
+  }, [mapRef, homeLocation]);
 
   return createPortal(
     <Pin color="#fb923c" className="w-10 h-10">
@@ -332,7 +343,7 @@ export const GridMap: FC<GridMapProps> = ({
           </Marker>
         ))}
         
-        {homeLocation && mapRef.current?.getMap() && <HomeMarker homeLocation={homeLocation} map={mapRef.current.getMap()} />}
+        {homeLocation && <HomeMarker homeLocation={homeLocation} mapRef={mapRef} />}
 
 
         {selectedEntity && (
