@@ -44,36 +44,6 @@ export function Dashboard() {
 
   const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
 
-  const handleAddressSet = async (
-    address: string,
-    coordinates: [number, number]
-  ) => {
-    if (!userProfileRef) return;
-
-    const homeLocation = { lng: coordinates[0], lat: coordinates[1] };
-
-    try {
-      await setDoc(userProfileRef, { address, homeLocation }, { merge: true });
-      toast({
-        title: 'Address Saved',
-        description: 'Your home location has been set on the map.',
-      });
-    } catch (error: any) {
-      console.error(
-        'Error in handleAddressSet saving to Firestore:',
-        error.message,
-        error.stack,
-        error.cause
-      );
-      toast({
-        variant: 'destructive',
-        title: 'Error Saving Address',
-        description:
-          error.message || 'Could not save your address to your profile.',
-      });
-    }
-  };
-
   const nearbyFarms = useMemo(() => {
     if (!userProfile?.homeLocation) return farms;
     const userPoint = point([
@@ -282,8 +252,6 @@ export function Dashboard() {
               center={center}
               hoveredEntityId={hoveredEntityId}
               homeLocation={userProfile?.homeLocation}
-              userAddress={userProfile?.address}
-              onAddressSelect={handleAddressSet}
             />
           </main>
         </div>

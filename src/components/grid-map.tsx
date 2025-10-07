@@ -9,13 +9,9 @@ import Map, {
   Source,
   Layer,
   type MapRef,
-  useControl,
-  ControlPosition,
 } from 'react-map-gl';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import MapboxGeocoder from '@mapbox/mapbox-gl-geocoder';
-import '@mapbox/mapbox-gl-geocoder/dist/mapbox-gl-geocoder.css';
 
 import { lineString } from '@turf/helpers';
 import turfLength from '@turf/length';
@@ -26,7 +22,6 @@ import {
   School,
   Building,
   Home,
-  MapPin,
 } from 'lucide-react';
 import { StatusBadge } from './status-badge';
 import type { Farm, Battery, PriorityLocation, Location } from '@/lib/types';
@@ -50,8 +45,6 @@ interface GridMapProps {
   center: Location;
   hoveredEntityId: string | null;
   homeLocation?: Location | null;
-  userAddress?: string | null;
-  onAddressSelect: (address: string, coordinates: [number, number]) => void;
 }
 
 const getEntityIcon = (entity: Entity) => {
@@ -91,36 +84,6 @@ const lineLayer: LineLayer = {
   },
 };
 
-const GeocoderControl = (props: {
-  mapboxAccessToken: string;
-  position: ControlPosition;
-  onResult: (e: any) => void;
-  onResults: (e: any) => void;
-  onClear: () => void;
-  onError: (e: any) => void;
-}) => {
-  useControl<MapboxGeocoder>(
-    () => {
-      const ctrl = new MapboxGeocoder({
-        ...props,
-        marker: false,
-        accessToken: props.mapboxAccessToken,
-      });
-      ctrl.on('result', props.onResult);
-      ctrl.on('results', props.onResults);
-      ctrl.on('clear', props.onClear);
-      ctrl.on('error', props.onError);
-      return ctrl;
-    },
-    {
-      position: props.position,
-    }
-  );
-
-  return null;
-};
-
-
 const HomeMarker = ({ homeLocation }: { homeLocation: Location }) => {
     const mapRef = useMap();
     const markerContainer = useMemo(() => {
@@ -134,7 +97,6 @@ const HomeMarker = ({ homeLocation }: { homeLocation: Location }) => {
   
       const marker = new mapboxgl.Marker({
         element: markerContainer,
-        zIndex: 10
       })
         .setLngLat([homeLocation.lng, homeLocation.lat])
         .addTo(map);
@@ -160,15 +122,10 @@ export const GridMap: FC<GridMapProps> = ({
   center,
   hoveredEntityId,
   homeLocation,
-  userAddress,
-  onAddressSelect
 }) => {
   const apiKey = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
   const mapRef = useRef<MapRef>(null);
-  const { toast } = useToast();
-  const [geocoderResults, setGeocoderResults] = useState<any[]>([]);
-
 
   const allFarmsAndBatteriesForRerouting = useMemo(
     () => [...initialFarms, ...initialBatteries],
@@ -182,20 +139,6 @@ export const GridMap: FC<GridMapProps> = ({
   const handleInfoWindowClose = useCallback(() => {
     setSelectedEntity(null);
   }, []);
-
-  const handleGeocodeError = useCallback((error: any) => {
-    console.error("Geocoder error:", error);
-    toast({
-      variant: "destructive",
-      title: "Address not found",
-      description: "Could not find the specified address. Please try again.",
-    });
-  }, [toast]);
-  
-  const handleSelectResult = useCallback((result: any) => {
-    onAddressSelect(result.place_name, result.center);
-    setGeocoderResults([]);
-  }, [onAddressSelect]);
 
   const reroutingGeoJSON = useMemo(() => {
     if (!reroutingPlan) return null;
@@ -283,11 +226,6 @@ export const GridMap: FC<GridMapProps> = ({
 
   return (
     <div className="h-full w-full relative">
-       {userAddress && (
-        <div className="absolute top-16 left-2 z-10 bg-black/50 text-white p-2 rounded-md max-w-sm text-sm">
-          <span className="font-bold">Home:</span> {userAddress}
-        </div>
-      )}
       <Map
         ref={mapRef}
         mapboxAccessToken={apiKey}
@@ -300,14 +238,6 @@ export const GridMap: FC<GridMapProps> = ({
         mapStyle="mapbox://styles/mapbox/dark-v11"
         key={`${center.lat}-${center.lng}`}
       >
-        <GeocoderControl
-            mapboxAccessToken={apiKey}
-            position="top-right"
-            onResult={(e) => handleSelectResult(e.result)}
-            onResults={(e) => setGeocoderResults(e.features)}
-            onClear={() => setGeocoderResults([])}
-            onError={handleGeocodeError}
-        />
         {allEntities.map(entity => (
           <Marker
             key={`${entity.type}-${entity.id}`}
@@ -324,22 +254,6 @@ export const GridMap: FC<GridMapProps> = ({
           </Marker>
         ))}
         
-        {geocoderResults.map((result, index) => (
-          <Marker
-            key={`geocoder-result-${index}`}
-            longitude={result.center[0]}
-            latitude={result.center[1]}
-            onClick={(e) => {
-              e.originalEvent.stopPropagation();
-              handleSelectResult(result);
-            }}
-          >
-            <Pin color="#808080" isHovered={true}>
-              <MapPin className="h-5 w-5 text-white" />
-            </Pin>
-          </Marker>
-        ))}
-
         {homeLocation && <HomeMarker homeLocation={homeLocation} />}
 
         {selectedEntity && (
@@ -406,7 +320,3 @@ function useMap() {
   // we return the ref so we can pass it to the Map component
   return mapRef;
 }
-
-    
-
-    
