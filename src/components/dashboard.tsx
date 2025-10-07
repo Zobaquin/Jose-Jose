@@ -137,7 +137,7 @@ export function Dashboard() {
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen w-full flex-col bg-background">
+      <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] h-screen w-full bg-background">
         <Sidebar>
           <AppSidebar
             farms={farms}
@@ -148,20 +148,18 @@ export function Dashboard() {
             reroutingPlan={reroutingPlan}
           />
         </Sidebar>
-        <SidebarInset>
-          <div className="flex h-full flex-col">
-            <Header />
-            <main className="flex-1">
-              <GridMap
-                farms={farms}
-                batteries={batteries}
-                priorityLocations={priorityLocations}
-                reroutingPlan={reroutingPlan}
-                center={center}
-              />
-            </main>
-          </div>
-        </SidebarInset>
+        <div className="flex flex-col h-screen">
+          <Header />
+          <main className="flex-1 overflow-hidden">
+            <GridMap
+              farms={farms}
+              batteries={batteries}
+              priorityLocations={priorityLocations}
+              reroutingPlan={reroutingPlan}
+              center={center}
+            />
+          </main>
+        </div>
       </div>
     </SidebarProvider>
   );
