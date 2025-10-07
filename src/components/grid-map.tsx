@@ -1,9 +1,11 @@
 "use client";
 
 import type { FC } from "react";
-import { useState, useCallback } from "react";
-import Map, { Marker, Popup } from "react-map-gl";
+import { useState, useCallback, useMemo, useEffect } from "react";
+import Map, { Marker, Popup, Source, Layer } from "react-map-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
+import { lineString } from "@turf/helpers";
+import turfLength from "@turf/length";
 import {
   Wind,
   BatteryFull,
@@ -15,6 +17,7 @@ import { StatusBadge } from "./status-badge";
 import type { Farm, Battery, PriorityLocation, Location } from "@/lib/types";
 import type { OptimizeEnergyReroutingOutput } from "@/ai/flows/optimize-energy-rerouting";
 import { Pin } from "./ui/pin";
+import type { LineLayer } from "react-map-gl";
 
 type Entity = (Farm & { type: "farm" }) | (Battery & { type: "battery" }) | (PriorityLocation & { type: "location" });
 
@@ -50,10 +53,21 @@ const getPinColor = (entity: Entity) => {
     return '#4b5563'; // gray
 }
 
+const lineLayer: LineLayer = {
+  id: "rerouting-lines",
+  type: "line",
+  paint: {
+    "line-color": "#facc15",
+    "line-width": 2,
+    "line-dasharray": [2, 1],
+  },
+};
+
 export const GridMap: FC<GridMapProps> = ({
   farms,
   batteries,
   priorityLocations,
+  reroutingPlan,
   center,
 }) => {
   const apiKey = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
@@ -66,6 +80,41 @@ export const GridMap: FC<GridMapProps> = ({
   const handleInfoWindowClose = useCallback(() => {
     setSelectedEntity(null);
   }, []);
+
+  const reroutingGeoJSON = useMemo(() => {
+    if (!reroutingPlan) return null;
+
+    const features = reroutingPlan.reroutingPlan.map((plan) => {
+      const fromFarm = farms.find((f) => f.name === plan.farmLocation);
+      const toLocation = priorityLocations.find(
+        (p) => p.name === plan.priorityLocation
+      );
+
+      if (fromFarm && toLocation) {
+        const from = [fromFarm.location.lng, fromFarm.location.lat];
+        const to = [toLocation.location.lng, toLocation.location.lat];
+        const line = lineString([from, to]);
+        const length = turfLength(line, { units: "kilometers" });
+        return {
+          type: "Feature",
+          geometry: {
+            type: "LineString",
+            coordinates: [from, to],
+          },
+          properties: {
+            ...plan,
+            length,
+          },
+        };
+      }
+      return null;
+    }).filter(Boolean);
+
+    return {
+      type: "FeatureCollection",
+      features,
+    };
+  }, [reroutingPlan, farms, priorityLocations]);
 
   if (!apiKey) {
     return (
@@ -90,7 +139,7 @@ export const GridMap: FC<GridMapProps> = ({
         initialViewState={{
           longitude: center.lng,
           latitude: center.lat,
-          zoom: 12
+          zoom: 11
         }}
         style={{width: '100%', height: '100%'}}
         mapStyle="mapbox://styles/mapbox/dark-v11"
@@ -139,6 +188,11 @@ export const GridMap: FC<GridMapProps> = ({
               )}
             </div>
           </Popup>
+        )}
+         {reroutingGeoJSON && (
+          <Source id="rerouting-source" type="geojson" data={reroutingGeoJSON}>
+            <Layer {...lineLayer} />
+          </Source>
         )}
       </Map>
     </div>
