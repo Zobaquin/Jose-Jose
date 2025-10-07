@@ -13,10 +13,10 @@ export async function GET(request: Request) {
     );
   }
 
-  const mapboxApiKey = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
+  const mapboxApiKey = process.env.MAPBOX_SECRET_KEY;
   if (!mapboxApiKey) {
     return NextResponse.json(
-        { error: 'Mapbox API key is not configured.' },
+        { error: 'Mapbox secret API key is not configured.' },
         { status: 500 }
     );
   }
