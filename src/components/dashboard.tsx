@@ -43,44 +43,10 @@ export function Dashboard() {
 
   const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
 
-  const handleAddressSet = async (address: string, coordinates?: [number, number]) => {
+  const handleAddressSet = async (address: string, coordinates: [number, number]) => {
     if (!userProfileRef) return;
     
-    let homeLocation: {lng: number, lat: number} | null = null;
-    
-    if (coordinates) {
-        homeLocation = { lng: coordinates[0], lat: coordinates[1] };
-    } else {
-        try {
-            const response = await fetch(`/api/geocode?address=${encodeURIComponent(address)}`);
-            if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.error || `Failed to geocode address. Status: ${response.status}`);
-            }
-            const geocoded = await response.json();
-            if (geocoded.error) {
-                throw new Error(geocoded.error);
-            }
-            homeLocation = geocoded;
-        } catch (error: any) {
-            console.error("Error in handleAddressSet geocoding:", error);
-            toast({
-                variant: "destructive",
-                title: "Error Geocoding Address",
-                description: error.message || "Could not find coordinates for the address.",
-            });
-            return; // Stop if geocoding fails
-        }
-    }
-
-    if (!homeLocation) {
-        toast({
-            variant: "destructive",
-            title: "Error Setting Address",
-            description: "Could not determine location from address.",
-        });
-        return;
-    }
+    const homeLocation = { lng: coordinates[0], lat: coordinates[1] };
 
     try {
       await setDoc(

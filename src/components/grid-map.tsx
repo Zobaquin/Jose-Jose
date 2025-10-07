@@ -26,6 +26,7 @@ import {
   School,
   Building,
   Home,
+  MapPin,
 } from 'lucide-react';
 import { StatusBadge } from './status-badge';
 import type { Farm, Battery, PriorityLocation, Location } from '@/lib/types';
@@ -94,10 +95,10 @@ const GeocoderControl = (props: {
   mapboxAccessToken: string;
   position: ControlPosition;
   onResult: (e: any) => void;
+  onResults: (e: any) => void;
+  onClear: () => void;
   onError: (e: any) => void;
 }) => {
-  const geocoderRef = useRef<MapboxGeocoder | null>(null);
-
   useControl<MapboxGeocoder>(
     () => {
       const ctrl = new MapboxGeocoder({
@@ -105,8 +106,9 @@ const GeocoderControl = (props: {
         marker: false,
         accessToken: props.mapboxAccessToken,
       });
-      geocoderRef.current = ctrl;
       ctrl.on('result', props.onResult);
+      ctrl.on('results', props.onResults);
+      ctrl.on('clear', props.onClear);
       ctrl.on('error', props.onError);
       return ctrl;
     },
@@ -120,25 +122,26 @@ const GeocoderControl = (props: {
 
 
 const HomeMarker = ({ homeLocation }: { homeLocation: Location }) => {
-  const map = useMap();
+  const mapRef = useMap();
   const markerContainer = useMemo(() => {
     const el = document.createElement('div');
     return el;
   }, []);
 
   useEffect(() => {
-    if (!map || !homeLocation) return;
+    if (!mapRef?.current || !homeLocation) return;
+    const map = mapRef.current.getMap();
 
     const marker = new mapboxgl.Marker({
       element: markerContainer,
     })
       .setLngLat([homeLocation.lng, homeLocation.lat])
-      .addTo(map.getMap());
+      .addTo(map);
 
     return () => {
       marker.remove();
     };
-  }, [map, homeLocation, markerContainer]);
+  }, [mapRef, homeLocation, markerContainer]);
 
   return createPortal(
     <Pin color="#fb923c" className="w-9 h-9">
@@ -163,6 +166,8 @@ export const GridMap: FC<GridMapProps> = ({
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
   const mapRef = useRef<MapRef>(null);
   const { toast } = useToast();
+  const [geocoderResults, setGeocoderResults] = useState<any[]>([]);
+
 
   const allFarmsAndBatteriesForRerouting = useMemo(
     () => [...initialFarms, ...initialBatteries],
@@ -185,6 +190,11 @@ export const GridMap: FC<GridMapProps> = ({
       description: "Could not find the specified address. Please try again.",
     });
   }, [toast]);
+  
+  const handleSelectResult = useCallback((e: any) => {
+    onAddressSelect(e.result.place_name, e.result.center)
+    setGeocoderResults([]);
+  }, [onAddressSelect]);
 
   const reroutingGeoJSON = useMemo(() => {
     if (!reroutingPlan) return null;
@@ -292,9 +302,9 @@ export const GridMap: FC<GridMapProps> = ({
         <GeocoderControl
             mapboxAccessToken={apiKey}
             position="top-right"
-            onResult={(e: any) =>
-                onAddressSelect(e.result.place_name, e.result.center)
-            }
+            onResult={handleSelectResult}
+            onResults={(e) => setGeocoderResults(e.features)}
+            onClear={() => setGeocoderResults([])}
             onError={handleGeocodeError}
         />
         {allEntities.map(entity => (
@@ -309,6 +319,23 @@ export const GridMap: FC<GridMapProps> = ({
           >
             <Pin color={getPinColor(entity)} isHovered={entity.id === hoveredEntityId}>
               {getEntityIcon(entity)}
+            </Pin>
+          </Marker>
+        ))}
+        
+        {geocoderResults.map((result, index) => (
+          <Marker
+            key={`geocoder-result-${index}`}
+            longitude={result.center[0]}
+            latitude={result.center[1]}
+            onClick={(e) => {
+              e.originalEvent.stopPropagation();
+              onAddressSelect(result.place_name, result.center);
+              setGeocoderResults([]);
+            }}
+          >
+            <Pin color="#808080" isHovered={true}>
+              <MapPin className="h-5 w-5 text-white" />
             </Pin>
           </Marker>
         ))}
@@ -332,7 +359,7 @@ export const GridMap: FC<GridMapProps> = ({
                 <>
                   <StatusBadge status={selectedEntity.status} />
                   <p className="text-sm mt-2">
-                    Capacity: {selected.capacity} MW
+                    Capacity: {selectedEntity.capacity} MW
                   </p>
                 </>
               )}
@@ -360,16 +387,24 @@ export const GridMap: FC<GridMapProps> = ({
 
 // Custom hook to get map instance
 function useMap() {
-  const [map, setMap] = useState<MapRef | null>(null);
   const mapRef = useRef<MapRef | null>(null);
 
+  // We need to use a state to re-render when the map is available
+  // but we also need to keep the ref to the map instance
+  const [map, setMap] = useState<MapRef | null>(null);
+
+  // This is a hack to get the map instance from the Map component
+  // because the ref is not available on the first render.
+  // We pass the ref to the Map component and then we can use the ref
+  // to get the map instance.
   useEffect(() => {
     if (mapRef.current) {
       setMap(mapRef.current);
     }
   }, []);
 
-  return map;
+  // we return the ref so we can pass it to the Map component
+  return mapRef;
 }
 
     
