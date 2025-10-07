@@ -74,7 +74,7 @@ const getPinColor = (entity: Entity) => {
   return '#dc2626'; // red for priority locations
 };
 
-const lineLayer: LineLayer = {
+const reroutingLineLayer: LineLayer = {
   id: 'rerouting-lines',
   type: 'line',
   paint: {
@@ -84,13 +84,46 @@ const lineLayer: LineLayer = {
   },
 };
 
-const HomeMarker = ({ homeLocation }: { homeLocation: Location }) => {
-  return (
-    <Marker longitude={homeLocation.lng} latitude={homeLocation.lat}>
-      <Pin color="#fb923c" className="w-10 h-10">
-        <Home className="h-6 w-6 text-white" />
-      </Pin>
-    </Marker>
+const connectionLineLayer: LineLayer = {
+    id: 'connection-lines',
+    type: 'line',
+    paint: {
+      'line-width': 2,
+      'line-color': [
+        'match',
+        ['get', 'status'],
+        'online', '#16a34a', // green
+        'offline', '#dc2626', // red
+        'maintenance', '#f97316', // orange
+        '#888888' // default grey
+      ],
+      'line-dasharray': [
+        'match',
+        ['get', 'status'],
+        'online', [],
+        [2, 2] // dashed for offline/maintenance
+      ],
+    }
+  };
+
+
+const HomeMarker = ({ homeLocation, map }: { homeLocation: Location, map: mapboxgl.Map | null }) => {
+  const markerRef = useRef<mapboxgl.Marker | null>(null);
+  const elRef = useRef(document.createElement('div'));
+
+  useEffect(() => {
+    if (map && !markerRef.current) {
+      markerRef.current = new mapboxgl.Marker(elRef.current)
+        .setLngLat([homeLocation.lng, homeLocation.lat])
+        .addTo(map);
+    }
+  }, [map, homeLocation]);
+
+  return createPortal(
+    <Pin color="#fb923c" className="w-10 h-10">
+      <Home className="h-6 w-6 text-white" />
+    </Pin>,
+    elRef.current
   );
 };
 
@@ -119,6 +152,28 @@ export const GridMap: FC<GridMapProps> = ({
   const handleInfoWindowClose = useCallback(() => {
     setSelectedEntity(null);
   }, []);
+
+  const farmBatteryConnectionsGeoJSON = useMemo(() => {
+    const features = farms.map(farm => {
+      const battery = batteries.find(b => b.farmId === farm.id);
+      if (!battery) return null;
+
+      const from = [farm.location.lng, farm.location.lat];
+      const to = [battery.location.lng, battery.location.lat];
+      const line = lineString([from, to], {
+        farmId: farm.id,
+        batteryId: battery.id,
+        status: farm.status,
+      });
+      return line;
+    }).filter(Boolean);
+
+    return {
+      type: 'FeatureCollection',
+      features,
+    };
+  }, [farms, batteries]);
+
 
   const reroutingGeoJSON = useMemo(() => {
     if (!reroutingPlan) return null;
@@ -168,9 +223,9 @@ export const GridMap: FC<GridMapProps> = ({
 
     function animateDash() {
       offset += 0.1;
-      if (map.getLayer(lineLayer.id)) {
-        map.setPaintProperty(lineLayer.id, 'line-dasharray', [0.2, 2]);
-        map.setPaintProperty(lineLayer.id, 'line-offset', offset);
+      if (map.getLayer(reroutingLineLayer.id)) {
+        map.setPaintProperty(reroutingLineLayer.id, 'line-dasharray', [0.2, 2]);
+        map.setPaintProperty(reroutingLineLayer.id, 'line-offset', offset);
       }
       animationFrameId = requestAnimationFrame(animateDash);
     }
@@ -214,6 +269,10 @@ export const GridMap: FC<GridMapProps> = ({
         mapStyle="mapbox://styles/mapbox/light-v11"
         key={`${center.lat}-${center.lng}`}
       >
+        <Source id="connections-source" type="geojson" data={farmBatteryConnectionsGeoJSON}>
+            <Layer {...connectionLineLayer} />
+        </Source>
+
         {allEntities.map(entity => (
           <Marker
             key={`${entity.type}-${entity.id}`}
@@ -230,7 +289,8 @@ export const GridMap: FC<GridMapProps> = ({
           </Marker>
         ))}
 
-        {homeLocation && <HomeMarker homeLocation={homeLocation} />}
+        {homeLocation && mapRef.current && <HomeMarker homeLocation={homeLocation} map={mapRef.current.getMap()} />}
+
 
         {selectedEntity && (
           <Popup
@@ -267,7 +327,7 @@ export const GridMap: FC<GridMapProps> = ({
         )}
         {reroutingGeoJSON && (
           <Source id="rerouting-source" type="geojson" data={reroutingGeoJSON}>
-            <Layer {...lineLayer} />
+            <Layer {...reroutingLineLayer} />
           </Source>
         )}
       </Map>
