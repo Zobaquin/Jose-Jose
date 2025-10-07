@@ -1,0 +1,262 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the GridGuard application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "email"
+      ]
+    },
+    "Farm": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Farm",
+      "type": "object",
+      "description": "Represents a farm providing energy to the grid.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the farm."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the farm."
+        },
+        "locationLatitude": {
+          "type": "number",
+          "description": "Latitude of the farm's location."
+        },
+        "locationLongitude": {
+          "type": "number",
+          "description": "Longitude of the farm's location."
+        },
+        "batteryIds": {
+          "type": "array",
+          "description": "References to Batteries. (Relationship: Farm 1:N Battery)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "locationLatitude",
+        "locationLongitude"
+      ]
+    },
+    "Battery": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Battery",
+      "type": "object",
+      "description": "Represents a battery storing energy.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the battery."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the battery."
+        },
+        "locationLatitude": {
+          "type": "number",
+          "description": "Latitude of the battery's location."
+        },
+        "locationLongitude": {
+          "type": "number",
+          "description": "Longitude of the battery's location."
+        },
+        "farmId": {
+          "type": "string",
+          "description": "Reference to Farm. (Relationship: Farm 1:N Battery)"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "locationLatitude",
+        "locationLongitude",
+        "farmId"
+      ]
+    },
+    "PriorityLocation": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "PriorityLocation",
+      "type": "object",
+      "description": "Represents a priority location requiring energy supply.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the priority location."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the priority location."
+        },
+        "locationLatitude": {
+          "type": "number",
+          "description": "Latitude of the priority location."
+        },
+        "locationLongitude": {
+          "type": "number",
+          "description": "Longitude of the priority location."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "locationLatitude",
+        "locationLongitude"
+      ]
+    },
+    "SensorData": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "SensorData",
+      "type": "object",
+      "description": "Represents sensor data readings for energy supply and demand.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the sensor data entry."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of the sensor reading.",
+          "format": "date-time"
+        },
+        "supplyLevel": {
+          "type": "number",
+          "description": "Energy supply level recorded by the sensor."
+        },
+        "demandLevel": {
+          "type": "number",
+          "description": "Energy demand level recorded by the sensor."
+        },
+        "locationId": {
+          "type": "string",
+          "description": "Reference to PriorityLocation. (Relationship: PriorityLocation 1:N SensorData)"
+        }
+      },
+      "required": [
+        "id",
+        "timestamp",
+        "supplyLevel",
+        "demandLevel",
+        "locationId"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Access is restricted to the user themselves.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/farms/{farmId}",
+        "definition": {
+          "entityName": "Farm",
+          "schema": {
+            "$ref": "#/backend/entities/Farm"
+          },
+          "description": "Stores farm information.",
+          "params": [
+            {
+              "name": "farmId",
+              "description": "The unique identifier of the farm."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/farms/{farmId}/batteries/{batteryId}",
+        "definition": {
+          "entityName": "Battery",
+          "schema": {
+            "$ref": "#/backend/entities/Battery"
+          },
+          "description": "Stores battery information associated with a farm.",
+          "params": [
+            {
+              "name": "farmId",
+              "description": "The unique identifier of the farm."
+            },
+            {
+              "name": "batteryId",
+              "description": "The unique identifier of the battery."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/priority_locations/{locationId}",
+        "definition": {
+          "entityName": "PriorityLocation",
+          "schema": {
+            "$ref": "#/backend/entities/PriorityLocation"
+          },
+          "description": "Stores information about priority locations requiring energy supply.",
+          "params": [
+            {
+              "name": "locationId",
+              "description": "The unique identifier of the priority location."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/priority_locations/{locationId}/sensor_data/{sensorDataId}",
+        "definition": {
+          "entityName": "SensorData",
+          "schema": {
+            "$ref": "#/backend/entities/SensorData"
+          },
+          "description": "Stores sensor data readings for energy supply and demand at a priority location.",
+          "params": [
+            {
+              "name": "locationId",
+              "description": "The unique identifier of the priority location."
+            },
+            {
+              "name": "sensorDataId",
+              "description": "The unique identifier of the sensor data entry."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to support the GridGuard application's requirements, focusing on real-time data ingestion, automated energy rerouting, and visualization via Mapbox. The structure emphasizes Authorization Independence and supports QAPs through structural segregation and path-based ownership.\n\n1.  **User Data:** User profiles are stored in `/users/{userId}`.  This enables straightforward path-based ownership for user-specific data. No denormalization is required here as user access is primarily managed through authentication.\n\n2.  **Farms:** Farm data is stored in the `/farms/{farmId}` collection. This collection stores general information about each farm. No denormalization is required for basic farm information access, but authorization to modify farm information would require a separate access control mechanism, such as an 'ownerId' field on the farm object, or a separate `/farms/{farmId}/owners/{userId}` subcollection.\n\n3.  **Batteries:** Battery data is stored within farm documents in a subcollection `/farms/{farmId}/batteries/{batteryId}`.  This reflects the 1:N relationship between farms and batteries.  Since access to batteries depends on the parent farm, denormalization may be needed. If battery access needs to be role-based (e.g., only certain users can manage batteries within a farm), the `members` map with roles can be denormalized to the battery document.\n\n4.  **Priority Locations:** Priority location data is stored in the `/priority_locations/{locationId}` collection. This collection stores information about priority locations that require energy. No denormalization is required for basic location information access.\n\n5.  **Sensor Data:** Sensor data associated with priority locations is stored in the `/priority_locations/{locationId}/sensor_data/{sensorDataId}` subcollection. This reflects the 1:N relationship between priority locations and their sensor readings. This design supports efficient querying of sensor data for specific locations.\n\n**Authorization Independence and QAPs:**\n\n*   **Path-Based Ownership:** The `/users/{userId}` structure enables secure list operations as access control can be based on the `userId`.\n*   **Structural Segregation:** Segregating data based on entity type (farms, batteries, locations) simplifies security rules and ensures that documents within a collection share the same access requirements.\n\nThis structure avoids `get()` calls in security rules, enabling atomic operations and simplifying debugging."
+  }
+}
