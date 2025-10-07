@@ -13,6 +13,7 @@ import {
   School,
   Building,
   Home,
+  MapPin,
 } from "lucide-react";
 import { StatusBadge } from "./status-badge";
 import type { Farm, Battery, PriorityLocation, Location } from "@/lib/types";
@@ -31,6 +32,7 @@ interface GridMapProps {
   center: Location;
   hoveredEntityId: string | null;
   homeLocation?: Location | null;
+  userAddress?: string | null;
 }
 
 const getEntityIcon = (entity: Entity) => {
@@ -74,7 +76,8 @@ export const GridMap: FC<GridMapProps> = ({
   reroutingPlan,
   center,
   hoveredEntityId,
-  homeLocation
+  homeLocation,
+  userAddress,
 }) => {
   const apiKey = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
@@ -174,7 +177,13 @@ export const GridMap: FC<GridMapProps> = ({
   ]
 
   return (
-    <div className="h-full w-full">
+    <div className="h-full w-full relative">
+       {userAddress && (
+        <div className="absolute top-4 left-4 z-10 bg-background/80 p-2 rounded-md shadow-lg flex items-center gap-2">
+          <MapPin className="h-4 w-4 text-primary" />
+          <span className="text-xs font-medium">{userAddress}</span>
+        </div>
+      )}
       <Map
         ref={mapRef}
         mapboxAccessToken={apiKey}

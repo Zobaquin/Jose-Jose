@@ -226,7 +226,7 @@ export function Dashboard() {
         </Sidebar>
         <div className="flex flex-col h-screen overflow-hidden">
           <Header />
-          <main className="flex-1 overflow-hidden">
+          <main className="flex-1 overflow-hidden relative">
             <GridMap
               farms={nearbyFarms}
               batteries={nearbyBatteries}
@@ -235,6 +235,7 @@ export function Dashboard() {
               center={center}
               hoveredEntityId={hoveredEntityId}
               homeLocation={userProfile?.homeLocation}
+              userAddress={userProfile?.address}
             />
           </main>
         </div>
