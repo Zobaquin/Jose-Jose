@@ -14,8 +14,9 @@ import type { OptimizeEnergyReroutingOutput } from '@/ai/flows/optimize-energy-r
 import { useToast } from '@/hooks/use-toast';
 import { AppSidebar } from './app-sidebar';
 import { Header } from './header';
-import { useDoc, useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import { useUser, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import { useDoc } from '@/firebase/firestore/use-doc';
 import turfDistance from '@turf/distance';
 import { point } from '@turf/helpers';
 
@@ -181,10 +182,6 @@ export function Dashboard() {
       setFarms(simulatedFarms);
       setBatteries(simulatedBatteries);
       setReroutingPlan(result);
-      toast({
-        title: 'Optimization Complete',
-        description: 'New energy rerouting plan has been generated.',
-      });
     } catch (error) {
       console.error('AI optimization failed:', error);
       toast({

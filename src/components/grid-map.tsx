@@ -30,7 +30,7 @@ import { Pin } from './ui/pin';
 import type { LineLayer } from 'react-map-gl';
 import { initialBatteries, initialFarms } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
-
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 
 type Entity =
   | (Farm & { type: 'farm' })
@@ -71,47 +71,27 @@ const getPinColor = (entity: Entity) => {
     if (entity.status !== 'offline') return '#2563eb'; // blue
     return '#dc2626'; // red
   }
-  return '#4b5563'; // gray
+  return '#dc2626'; // red for priority locations
 };
 
 const lineLayer: LineLayer = {
   id: 'rerouting-lines',
   type: 'line',
   paint: {
-    'line-color': '#facc15',
+    'line-color': '#000000',
     'line-width': 2,
     'line-dasharray': [2, 2],
   },
 };
 
 const HomeMarker = ({ homeLocation }: { homeLocation: Location }) => {
-    const mapRef = useMap();
-    const markerContainer = useMemo(() => {
-      const el = document.createElement('div');
-      return el;
-    }, []);
-  
-    useEffect(() => {
-      if (!mapRef?.current || !homeLocation) return;
-      const map = mapRef.current.getMap();
-  
-      const marker = new mapboxgl.Marker({
-        element: markerContainer,
-      })
-        .setLngLat([homeLocation.lng, homeLocation.lat])
-        .addTo(map);
-  
-      return () => {
-        marker.remove();
-      };
-    }, [mapRef, homeLocation, markerContainer]);
-  
-    return createPortal(
+  return (
+    <Marker longitude={homeLocation.lng} latitude={homeLocation.lat}>
       <Pin color="#fb923c" className="w-10 h-10">
         <Home className="h-6 w-6 text-white" />
-      </Pin>,
-      markerContainer
-    );
+      </Pin>
+    </Marker>
+  );
 };
 
 export const GridMap: FC<GridMapProps> = ({
@@ -183,30 +163,26 @@ export const GridMap: FC<GridMapProps> = ({
     if (!reroutingPlan || !mapRef.current) return;
 
     let animationFrameId: number;
-    let step = 0;
+    let offset = 0;
     const map = mapRef.current.getMap();
 
-    function animate() {
-      step++;
-      const dashArray = [2, 4]; // This creates a repeating pattern
-      const lineOffset = -(step % (dashArray[0] + dashArray[1]));
-
+    function animateDash() {
+      offset += 0.1;
       if (map.getLayer(lineLayer.id)) {
-        map.setPaintProperty(lineLayer.id, 'line-dasharray', [2, 2]);
-        map.setPaintProperty(lineLayer.id, 'line-translate', [0, lineOffset]);
+        map.setPaintProperty(lineLayer.id, 'line-dasharray', [0.2, 2]);
+        map.setPaintProperty(lineLayer.id, 'line-offset', offset);
       }
-
-      animationFrameId = requestAnimationFrame(animate);
+      animationFrameId = requestAnimationFrame(animateDash);
     }
 
     if (map.isStyleLoaded()) {
-      animate();
+        animateDash();
     } else {
-      map.once('load', animate);
+        map.once('load', animateDash);
     }
 
     return () => cancelAnimationFrame(animationFrameId);
-  }, [reroutingPlan]);
+}, [reroutingPlan]);
 
   if (!apiKey) {
     return (
@@ -235,7 +211,7 @@ export const GridMap: FC<GridMapProps> = ({
           zoom: 11,
         }}
         style={{ width: '100%', height: '100%' }}
-        mapStyle="mapbox://styles/mapbox/dark-v11"
+        mapStyle="mapbox://styles/mapbox/light-v11"
         key={`${center.lat}-${center.lng}`}
       >
         {allEntities.map(entity => (
@@ -253,7 +229,7 @@ export const GridMap: FC<GridMapProps> = ({
             </Pin>
           </Marker>
         ))}
-        
+
         {homeLocation && <HomeMarker homeLocation={homeLocation} />}
 
         {selectedEntity && (
@@ -295,28 +271,16 @@ export const GridMap: FC<GridMapProps> = ({
           </Source>
         )}
       </Map>
+       {reroutingPlan && (
+        <div className="absolute bottom-4 right-4 z-10">
+          <Card className="max-w-sm">
+            <CardHeader>
+              <CardTitle>Optimization Complete</CardTitle>
+              <CardDescription>New energy rerouting plan has been generated.</CardDescription>
+            </CardHeader>
+          </Card>
+        </div>
+      )}
     </div>
   );
 };
-
-// Custom hook to get map instance
-function useMap() {
-  const mapRef = useRef<MapRef | null>(null);
-
-  // We need to use a state to re-render when the map is available
-  // but we also need to keep the ref to the map instance
-  const [map, setMap] = useState<MapRef | null>(null);
-
-  // This is a hack to get the map instance from the Map component
-  // because the ref is not available on the first render.
-  // We pass the ref to the Map component and then we can use the ref
-  // to get the map instance.
-  useEffect(() => {
-    if (mapRef.current) {
-      setMap(mapRef.current);
-    }
-  }, []);
-
-  // we return the ref so we can pass it to the Map component
-  return mapRef;
-}
