@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
-  WindTurbine,
+  Wind,
   Battery as BatteryIcon,
   Bot,
   Zap,
@@ -26,6 +26,7 @@ import {
   Wrench,
   ChevronRight,
   Droplets,
+  TriangleAlert,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Farm, Battery } from "@/lib/types";
@@ -33,6 +34,7 @@ import type { OptimizeEnergyReroutingOutput } from "@/ai/flows/optimize-energy-r
 import { StatusBadge } from "./status-badge";
 import { Switch } from "./ui/switch";
 import { Separator } from "./ui/separator";
+import { Badge } from "./ui/badge";
 
 interface AppSidebarProps {
   farms: Farm[];
@@ -103,7 +105,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                   key={farm.id}
                   name={farm.name}
                   status={farm.status}
-                  icon={<WindTurbine className="h-4 w-4" />}
+                  icon={<Wind className="h-4 w-4" />}
                   onToggle={() => onToggleFarmStatus(farm.id)}
                   isOnline={farm.status === "online"}
                 >
@@ -152,7 +154,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                     <ul className="space-y-2 text-xs">
                       {reroutingPlan.reroutingPlan.map((plan, i) => (
                         <li key={i} className="flex items-center gap-2">
-                          <WindTurbine className="h-4 w-4 text-muted-foreground" />
+                          <Wind className="h-4 w-4 text-muted-foreground" />
                           <span>{plan.farmLocation}</span>
                           <ChevronRight className="h-4 w-4 text-primary" />
                           <span>{plan.priorityLocation}</span>

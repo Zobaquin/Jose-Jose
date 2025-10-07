@@ -10,7 +10,7 @@ import {
 import type { FC } from "react";
 import { useState, useCallback } from "react";
 import {
-  WindTurbine,
+  Wind,
   BatteryFull,
   Hospital,
   School,
@@ -31,7 +31,7 @@ interface GridMapProps {
 }
 
 const getEntityIcon = (entity: Entity) => {
-  if (entity.type === "farm") return <WindTurbine className="h-5 w-5 text-white" />;
+  if (entity.type === "farm") return <Wind className="h-5 w-5 text-white" />;
   if (entity.type === "battery") return <BatteryFull className="h-5 w-5 text-white" />;
   if (entity.type === "location") {
       if (entity.name.toLowerCase().includes('hospital')) return <Hospital className="h-5 w-5 text-white"/>
