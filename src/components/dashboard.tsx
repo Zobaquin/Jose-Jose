@@ -1,0 +1,168 @@
+"use client";
+
+import { useState, useMemo, useEffect } from "react";
+import {
+  SidebarProvider,
+  Sidebar,
+  SidebarInset,
+} from "@/components/ui/sidebar";
+import { GridMap } from "@/components/grid-map";
+import {
+  initialFarms,
+  initialBatteries,
+  initialPriorityLocations,
+} from "@/lib/data";
+import type { Farm, Battery, PriorityLocation } from "@/lib/types";
+import { optimizeEnergyRerouting } from "@/ai/flows/optimize-energy-rerouting";
+import type { OptimizeEnergyReroutingOutput } from "@/ai/flows/optimize-energy-rerouting";
+import { useToast } from "@/hooks/use-toast";
+import { AppSidebar } from "./app-sidebar";
+import { Header } from "./header";
+
+export function Dashboard() {
+  const [farms, setFarms] = useState<Farm[]>(initialFarms);
+  const [batteries, setBatteries] = useState<Battery[]>(initialBatteries);
+  const [priorityLocations] = useState<PriorityLocation[]>(
+    initialPriorityLocations
+  );
+  const [reroutingPlan, setReroutingPlan] =
+    useState<OptimizeEnergyReroutingOutput | null>(null);
+  const [isOptimizing, setIsOptimizing] = useState(false);
+  const { toast } = useToast();
+
+  const handleToggleFarmStatus = (farmId: string) => {
+    let targetFarm: Farm | undefined;
+    const newFarms = farms.map((f) => {
+      if (f.id === farmId) {
+        targetFarm = {
+          ...f,
+          status: f.status === "online" ? "offline" : "online",
+        };
+        return targetFarm;
+      }
+      return f;
+    });
+    setFarms(newFarms);
+
+    if (targetFarm) {
+      const newBatteries = batteries.map((b) => {
+        if (b.farmId === farmId) {
+          return {
+            ...b,
+            status: targetFarm?.status === "online" ? "idle" : "offline",
+          };
+        }
+        return b;
+      });
+      setBatteries(newBatteries);
+      toast({
+        title: `Farm ${targetFarm.name} is now ${targetFarm.status}.`,
+        description: `Associated battery is now ${
+          targetFarm.status === "online" ? "idle" : "offline"
+        }.`,
+      });
+    }
+  };
+
+  const handleSimulateDisruption = async () => {
+    setIsOptimizing(true);
+    setReroutingPlan(null);
+    const disruptedLocation = "Downtown Grid";
+    const onlineFarms = farms.filter((f) => f.status === "online");
+    const onlineBatteries = batteries.filter(b => b.status !== 'offline');
+
+    if (onlineFarms.length === 0) {
+      toast({
+        variant: "destructive",
+        title: "Optimization Failed",
+        description: "No online farms available to reroute energy.",
+      });
+      setIsOptimizing(false);
+      return;
+    }
+
+    toast({
+      title: "Simulating Disruption...",
+      description: "AI is optimizing the energy grid.",
+    });
+
+    try {
+      const input = {
+        disruptedLocation,
+        priorityLocations: priorityLocations.map((p) => p.name),
+        availableFarms: onlineFarms.map((f) => ({
+          location: f.name,
+          capacity: f.capacity,
+        })),
+        currentBatteryLevels: onlineBatteries.map((b) => ({
+          location: b.name,
+          level: b.level,
+        })),
+      };
+      const result = await optimizeEnergyRerouting(input);
+      setReroutingPlan(result);
+      toast({
+        title: "Optimization Complete",
+        description: "New energy rerouting plan has been generated.",
+      });
+    } catch (error) {
+      console.error("AI optimization failed:", error);
+      toast({
+        variant: "destructive",
+        title: "AI Error",
+        description: "Could not generate an energy rerouting plan.",
+      });
+    } finally {
+      setIsOptimizing(false);
+    }
+  };
+
+  const center = useMemo(() => {
+    const allLocations = [
+      ...farms.map((f) => f.location),
+      ...batteries.map((b) => b.location),
+      ...priorityLocations.map((p) => p.location),
+    ];
+    if (allLocations.length === 0) {
+      return { lat: 37.7749, lng: -122.4194 };
+    }
+    const avgLat =
+      allLocations.reduce((sum, loc) => sum + loc.lat, 0) /
+      allLocations.length;
+    const avgLng =
+      allLocations.reduce((sum, loc) => sum + loc.lng, 0) /
+      allLocations.length;
+    return { lat: avgLat, lng: avgLng };
+  }, [farms, batteries, priorityLocations]);
+
+  return (
+    <SidebarProvider>
+      <div className="flex min-h-screen w-full flex-col bg-background">
+        <Sidebar>
+          <AppSidebar
+            farms={farms}
+            batteries={batteries}
+            onToggleFarmStatus={handleToggleFarmStatus}
+            onSimulateDisruption={handleSimulateDisruption}
+            isOptimizing={isOptimizing}
+            reroutingPlan={reroutingPlan}
+          />
+        </Sidebar>
+        <SidebarInset>
+          <div className="flex h-full flex-col">
+            <Header />
+            <main className="flex-1">
+              <GridMap
+                farms={farms}
+                batteries={batteries}
+                priorityLocations={priorityLocations}
+                reroutingPlan={reroutingPlan}
+                center={center}
+              />
+            </main>
+          </div>
+        </SidebarInset>
+      </div>
+    </SidebarProvider>
+  );
+}
