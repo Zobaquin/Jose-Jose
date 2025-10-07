@@ -29,7 +29,6 @@ import type { OptimizeEnergyReroutingOutput } from '@/ai/flows/optimize-energy-r
 import { Pin } from './ui/pin';
 import type { LineLayer } from 'react-map-gl';
 import { initialBatteries, initialFarms } from '@/lib/data';
-import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 
 type Entity =
@@ -98,11 +97,11 @@ const connectionLineLayer: LineLayer = {
         '#888888' // default grey
       ],
       'line-dasharray': [
-        'match',
-        ['get', 'status'],
-        'online', [],
-        [2, 2] // dashed for offline/maintenance
-      ],
+        'case',
+        ['==', ['get', 'status'], 'online'],
+        ['literal', [1, 0]], // Solid line for online status
+        ['literal', [2, 2]]  // Dashed line for other statuses
+      ]
     }
   };
 
