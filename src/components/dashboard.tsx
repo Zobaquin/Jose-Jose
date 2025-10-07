@@ -1,22 +1,26 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import {
-  SidebarProvider,
-  Sidebar,
-} from "@/components/ui/sidebar";
+import { useState, useMemo, useEffect } from "react";
+import { SidebarProvider, Sidebar } from "@/components/ui/sidebar";
 import { GridMap } from "@/components/grid-map";
 import {
   initialFarms,
   initialBatteries,
   initialPriorityLocations,
 } from "@/lib/data";
-import type { Farm, Battery, PriorityLocation } from "@/lib/types";
+import type { Farm, Battery, PriorityLocation, UserProfile } from "@/lib/types";
 import { optimizeEnergyRerouting } from "@/ai/flows/optimize-energy-rerouting";
 import type { OptimizeEnergyReroutingOutput } from "@/ai/flows/optimize-energy-rerouting";
 import { useToast } from "@/hooks/use-toast";
 import { AppSidebar } from "./app-sidebar";
 import { Header } from "./header";
+import { useDoc, useUser, useFirestore, useMemoFirebase } from "@/firebase";
+import { doc, setDoc } from "firebase/firestore";
+import { SetAddress } from "./set-address";
+import turfDistance from "@turf/distance";
+import { point } from "@turf/helpers";
+
+const NEARBY_RADIUS_KM = 10;
 
 export function Dashboard() {
   const [farms, setFarms] = useState<Farm[]>(initialFarms);
@@ -29,6 +33,58 @@ export function Dashboard() {
   const [isOptimizing, setIsOptimizing] = useState(false);
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
   const { toast } = useToast();
+
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return doc(firestore, "users", user.uid);
+  }, [user, firestore]);
+
+  const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
+
+  const handleAddressSet = async (address: string) => {
+    if (!userProfileRef) return;
+    // In a real app, you would geocode the address to get lat/lng.
+    // For this demo, we'll use a fixed location for any address.
+    const homeLocation = { lat: 37.75, lng: -122.44 };
+    await setDoc(
+      userProfileRef,
+      { address, homeLocation },
+      { merge: true }
+    );
+    toast({
+      title: "Address Saved",
+      description: "Your home location has been set on the map.",
+    });
+  };
+
+  const nearbyFarms = useMemo(() => {
+    if (!userProfile?.homeLocation) return farms;
+    const userPoint = point([
+      userProfile.homeLocation.lng,
+      userProfile.homeLocation.lat,
+    ]);
+    return farms.filter((farm) => {
+      const farmPoint = point([farm.location.lng, farm.location.lat]);
+      const distance = turfDistance(userPoint, farmPoint, { units: "kilometers" });
+      return distance <= NEARBY_RADIUS_KM;
+    });
+  }, [userProfile, farms]);
+
+  const nearbyBatteries = useMemo(() => {
+    if (!userProfile?.homeLocation) return batteries;
+    const userPoint = point([
+      userProfile.homeLocation.lng,
+      userProfile.homeLocation.lat,
+    ]);
+    return batteries.filter((battery) => {
+      const batteryPoint = point([battery.location.lng, battery.location.lat]);
+      const distance = turfDistance(userPoint, batteryPoint, { units: "kilometers" });
+      return distance <= NEARBY_RADIUS_KM;
+    });
+  }, [userProfile, batteries]);
 
   const handleToggleFarmStatus = (farmId: string) => {
     let targetFarm: Farm | undefined;
@@ -68,8 +124,8 @@ export function Dashboard() {
     setIsOptimizing(true);
     setReroutingPlan(null);
     const disruptedLocation = "Downtown Grid";
-    const onlineFarms = farms.filter((f) => f.status === "online");
-    const onlineBatteries = batteries.filter(b => b.status !== 'offline');
+    const onlineFarms = nearbyFarms.filter((f) => f.status === "online");
+    const onlineBatteries = nearbyBatteries.filter(b => b.status !== 'offline');
 
     if (onlineFarms.length === 0) {
       toast({
@@ -118,6 +174,9 @@ export function Dashboard() {
   };
 
   const center = useMemo(() => {
+    if (userProfile?.homeLocation) {
+        return userProfile.homeLocation
+    }
     const allLocations = [
       ...farms.map((f) => f.location),
       ...batteries.map((b) => b.location),
@@ -133,15 +192,19 @@ export function Dashboard() {
       allLocations.reduce((sum, loc) => sum + loc.lng, 0) /
       allLocations.length;
     return { lat: avgLat, lng: avgLng };
-  }, [farms, batteries, priorityLocations]);
+  }, [farms, batteries, priorityLocations, userProfile]);
+
+  if (user && userProfile && !userProfile.homeLocation) {
+    return <SetAddress onAddressSet={handleAddressSet} />;
+  }
 
   return (
     <SidebarProvider>
       <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] h-screen w-full bg-background">
         <Sidebar>
           <AppSidebar
-            farms={farms}
-            batteries={batteries}
+            farms={nearbyFarms}
+            batteries={nearbyBatteries}
             onToggleFarmStatus={handleToggleFarmStatus}
             onSimulateDisruption={handleSimulateDisruption}
             isOptimizing={isOptimizing}
@@ -153,12 +216,13 @@ export function Dashboard() {
           <Header />
           <main className="flex-1 overflow-hidden">
             <GridMap
-              farms={farms}
-              batteries={batteries}
+              farms={nearbyFarms}
+              batteries={nearbyBatteries}
               priorityLocations={priorityLocations}
               reroutingPlan={reroutingPlan}
               center={center}
               hoveredEntityId={hoveredEntityId}
+              homeLocation={userProfile?.homeLocation}
             />
           </main>
         </div>

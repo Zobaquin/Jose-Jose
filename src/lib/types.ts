@@ -29,3 +29,10 @@ export interface PriorityLocation {
   location: Location;
   demand: number; // in MW
 }
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  address?: string;
+  homeLocation?: Location;
+}

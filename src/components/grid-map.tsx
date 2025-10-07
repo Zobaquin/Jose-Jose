@@ -12,6 +12,7 @@ import {
   Hospital,
   School,
   Building,
+  Home,
 } from "lucide-react";
 import { StatusBadge } from "./status-badge";
 import type { Farm, Battery, PriorityLocation, Location } from "@/lib/types";
@@ -28,6 +29,7 @@ interface GridMapProps {
   reroutingPlan: OptimizeEnergyReroutingOutput | null;
   center: Location;
   hoveredEntityId: string | null;
+  homeLocation?: Location | null;
 }
 
 const getEntityIcon = (entity: Entity) => {
@@ -71,6 +73,7 @@ export const GridMap: FC<GridMapProps> = ({
   reroutingPlan,
   center,
   hoveredEntityId,
+  homeLocation
 }) => {
   const apiKey = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
@@ -88,7 +91,8 @@ export const GridMap: FC<GridMapProps> = ({
     if (!reroutingPlan) return null;
 
     const features = reroutingPlan.reroutingPlan.map((plan) => {
-      const fromFarm = farms.find((f) => f.name === plan.farmLocation);
+      const allFarms = initialFarms;
+      const fromFarm = allFarms.find((f) => f.name === plan.farmLocation);
       const toLocation = priorityLocations.find(
         (p) => p.name === plan.priorityLocation
       );
@@ -117,7 +121,7 @@ export const GridMap: FC<GridMapProps> = ({
       type: "FeatureCollection",
       features,
     };
-  }, [reroutingPlan, farms, priorityLocations]);
+  }, [reroutingPlan, priorityLocations]);
 
   useEffect(() => {
     if (!reroutingPlan) return;
@@ -174,6 +178,7 @@ export const GridMap: FC<GridMapProps> = ({
         }}
         style={{width: '100%', height: '100%'}}
         mapStyle="mapbox://styles/mapbox/dark-v11"
+        key={`${center.lat}-${center.lng}`}
       >
         {allEntities.map((entity) => (
           <Marker
@@ -193,6 +198,14 @@ export const GridMap: FC<GridMapProps> = ({
              </Pin>
           </Marker>
         ))}
+
+        {homeLocation && (
+           <Marker longitude={homeLocation.lng} latitude={homeLocation.lat}>
+             <Pin color="#fb923c">
+               <Home className="h-5 w-5 text-white" />
+             </Pin>
+           </Marker>
+        )}
 
         {selectedEntity && (
           <Popup

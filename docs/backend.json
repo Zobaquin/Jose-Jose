@@ -14,6 +14,18 @@
           "type": "string",
           "description": "User's email address.",
           "format": "email"
+        },
+        "address": {
+          "type": "string",
+          "description": "User's home address."
+        },
+        "homeLocation": {
+          "type": "object",
+          "description": "User's home location coordinates.",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
         }
       },
       "required": [

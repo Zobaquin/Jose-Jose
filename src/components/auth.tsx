@@ -22,12 +22,14 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAuth } from "@/firebase";
+import { useAuth, useFirestore, setDocumentNonBlocking } from "@/firebase";
 import {
   initiateEmailSignUp,
   initiateEmailSignIn,
 } from "@/firebase/non-blocking-login";
 import { useToast } from "@/hooks/use-toast";
+import { createUserWithEmailAndPassword } from "firebase/auth";
+import { doc } from "firebase/firestore";
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
@@ -55,6 +57,7 @@ interface AuthProps {
 export function Auth({ open, onOpenChange }: AuthProps) {
   const [activeTab, setActiveTab] = useState("login");
   const auth = useAuth();
+  const firestore = useFirestore();
   const { toast } = useToast();
 
   const loginForm = useForm<LoginValues>({
@@ -73,10 +76,27 @@ export function Auth({ open, onOpenChange }: AuthProps) {
     onOpenChange(false);
   };
 
-  const onRegisterSubmit = (data: RegisterValues) => {
-    initiateEmailSignUp(auth, data.email, data.password);
-    toast({ title: "Registering...", description: "Your account is being created." });
-    onOpenChange(false);
+  const onRegisterSubmit = async (data: RegisterValues) => {
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      const user = userCredential.user;
+      
+      const userDocRef = doc(firestore, "users", user.uid);
+      await setDocumentNonBlocking(userDocRef, {
+        id: user.uid,
+        email: user.email,
+      }, { merge: true });
+
+      toast({ title: "Registration Successful", description: "Your account has been created." });
+      onOpenChange(false);
+    } catch (error: any) {
+      console.error("Registration failed:", error);
+      toast({
+        variant: "destructive",
+        title: "Registration Failed",
+        description: error.message || "An unexpected error occurred.",
+      });
+    }
   };
   
   return (
