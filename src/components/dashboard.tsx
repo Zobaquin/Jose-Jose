@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { SidebarProvider, Sidebar } from '@/components/ui/sidebar';
 import { GridMap } from '@/components/grid-map';
 import {
@@ -11,7 +11,6 @@ import {
 import type { Farm, Battery, PriorityLocation, UserProfile } from '@/lib/types';
 import { optimizeEnergyRerouting } from '@/ai/flows/optimize-energy-rerouting';
 import type { OptimizeEnergyReroutingOutput } from '@/ai/flows/optimize-energy-rerouting';
-import { useToast } from '@/hooks/use-toast';
 import { AppSidebar } from './app-sidebar';
 import { Header } from './header';
 import { useUser, useFirestore, useMemoFirebase } from '@/firebase';
@@ -21,7 +20,7 @@ import turfDistance from '@turf/distance';
 import { point } from '@turf/helpers';
 
 const NEARBY_RADIUS_KM = 10;
-const SIMULATION_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes
+const SIMULATION_INTERVAL_MS = 20000; // 20 seconds
 const DRAIN_INTERVAL_MS = 3000; // Battery drains every 3 seconds
 const DRAIN_AMOUNT = 2; // Battery drains by 2% each time
 
@@ -33,10 +32,8 @@ export function Dashboard() {
   );
   const [reroutingPlan, setReroutingPlan] =
     useState<OptimizeEnergyReroutingOutput | null>(null);
-  const [isOptimizing, setIsOptimizing] = useState(false);
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
-  const { toast } = useToast();
-
+  
   const { user } = useUser();
   const firestore = useFirestore();
 
@@ -141,27 +138,35 @@ export function Dashboard() {
       setPriorityLocations(newLocations);
     }
   };
+  const isMounted = useRef(true);
 
   const handleSimulateDisruption = useCallback(async () => {
-    setIsOptimizing(true);
     setReroutingPlan(null);
 
     const onlineFarmsForDisruption = farms.filter(f => f.status === 'online');
     if (onlineFarmsForDisruption.length === 0) {
-      setIsOptimizing(false);
-      return;
+      // If no farms are online, maybe turn one on to keep simulation running
+      const offlineFarms = farms.filter(f => f.status === 'offline');
+      if (offlineFarms.length > 0) {
+        handleToggleFarmStatus(offlineFarms[0].id);
+      }
+      return; // Wait for next cycle
     }
     const farmToDisrupt =
       onlineFarmsForDisruption[
         Math.floor(Math.random() * onlineFarmsForDisruption.length)
       ];
 
-    const simulatedFarms = farms.map(f =>
-      f.id === farmToDisrupt.id ? { ...f, status: 'offline' } : f
+    // Create a temporary state for simulation
+    let simulatedFarms = farms.map(f =>
+        f.id === farmToDisrupt.id ? { ...f, status: 'offline' } : f
     );
-    const simulatedBatteries = batteries.map(b =>
-      b.farmId === farmToDisrupt.id ? { ...b, status: 'discharging' } : b
+    let simulatedBatteries = batteries.map(b =>
+        b.farmId === farmToDisrupt.id ? { ...b, status: 'discharging' } : b
     );
+    
+    setFarms(simulatedFarms);
+    setBatteries(simulatedBatteries);
 
     const disruptedLocation = 'Downtown Grid';
     const onlineFarms = simulatedFarms
@@ -177,11 +182,8 @@ export function Dashboard() {
       );
 
     if (onlineFarms.length === 0) {
-      setIsOptimizing(false);
       return;
     }
-    setFarms(simulatedFarms);
-    setBatteries(simulatedBatteries);
 
     try {
       const input = {
@@ -197,25 +199,33 @@ export function Dashboard() {
         })),
       };
       const result = await optimizeEnergyRerouting(input);
-      setReroutingPlan(result);
+      if (isMounted.current) {
+        setReroutingPlan(result);
+      }
     } catch (error) {
       console.error('AI optimization failed:', error);
-      toast({
-        variant: 'destructive',
-        title: 'AI Error',
-        description: 'Could not generate an energy rerouting plan.',
-      });
-    } finally {
-      setIsOptimizing(false);
     }
-  }, [farms, batteries, priorityLocations, toast, nearbyFarms, nearbyBatteries]);
+  }, [farms, batteries, priorityLocations, nearbyFarms, nearbyBatteries]);
 
   useEffect(() => {
-    // Run simulation on mount
-    handleSimulateDisruption();
-    // Then run simulation every 3 minutes
-    const intervalId = setInterval(handleSimulateDisruption, SIMULATION_INTERVAL_MS);
-    return () => clearInterval(intervalId); // Cleanup interval on unmount
+    isMounted.current = true;
+  
+    const runSimulationCycle = async () => {
+      if (!isMounted.current) return;
+  
+      await handleSimulateDisruption();
+  
+      // After the disruption and optimization is complete, wait before the next cycle
+      setTimeout(runSimulationCycle, SIMULATION_INTERVAL_MS);
+    };
+  
+    // Start the first cycle
+    const initialTimeoutId = setTimeout(runSimulationCycle, 5000); // Initial delay
+  
+    return () => {
+      isMounted.current = false;
+      clearTimeout(initialTimeoutId);
+    };
   }, [handleSimulateDisruption]);
 
 
@@ -248,8 +258,6 @@ export function Dashboard() {
             farms={nearbyFarms}
             batteries={nearbyBatteries}
             onToggleFarmStatus={handleToggleFarmStatus}
-            onSimulateDisruption={handleSimulateDisruption}
-            isOptimizing={isOptimizing}
             reroutingPlan={reroutingPlan}
             onHoverEntity={setHoveredEntityId}
           />

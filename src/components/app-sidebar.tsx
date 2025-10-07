@@ -15,16 +15,13 @@ import {
   CardContent,
   CardDescription,
 } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import {
   Wind,
   Battery as BatteryIcon,
   Bot,
   Zap,
-  Wrench,
   ChevronRight,
   Droplets,
-  TriangleAlert,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Farm, Battery } from "@/lib/types";
@@ -38,8 +35,6 @@ interface AppSidebarProps {
   farms: Farm[];
   batteries: Battery[];
   onToggleFarmStatus: (farmId: string) => void;
-  onSimulateDisruption: () => void;
-  isOptimizing: boolean;
   reroutingPlan: OptimizeEnergyReroutingOutput | null;
   onHoverEntity: (id: string | null) => void;
 }
@@ -86,8 +81,6 @@ export const AppSidebar: FC<AppSidebarProps> = ({
   farms,
   batteries,
   onToggleFarmStatus,
-  onSimulateDisruption,
-  isOptimizing,
   reroutingPlan,
   onHoverEntity,
 }) => {
@@ -194,23 +187,9 @@ export const AppSidebar: FC<AppSidebarProps> = ({
       </SidebarContent>
 
       <SidebarFooter className="border-t p-4">
-        <Button
-          onClick={onSimulateDisruption}
-          disabled={isOptimizing}
-          className="w-full bg-accent text-accent-foreground hover:bg-accent/90"
-        >
-          {isOptimizing ? (
-            <>
-              <Bot className="mr-2 h-4 w-4 animate-spin" />
-              Optimizing...
-            </>
-          ) : (
-            <>
-              <TriangleAlert className="mr-2 h-4 w-4" />
-              Simulate Disruption
-            </>
-          )}
-        </Button>
+        <p className="text-xs text-muted-foreground text-center">
+          Automated disruption simulation running.
+        </p>
       </SidebarFooter>
     </div>
   );
