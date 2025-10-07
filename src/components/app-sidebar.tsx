@@ -30,6 +30,7 @@ import { StatusBadge } from "./status-badge";
 import { Switch } from "./ui/switch";
 import { Separator } from "./ui/separator";
 import { Badge } from "./ui/badge";
+import { Progress } from "./ui/progress";
 
 interface AppSidebarProps {
   farms: Farm[];
@@ -37,6 +38,7 @@ interface AppSidebarProps {
   onToggleFarmStatus: (farmId: string) => void;
   reroutingPlan: OptimizeEnergyReroutingOutput | null;
   onHoverEntity: (id: string | null) => void;
+  simulationProgress: number;
 }
 
 const EntityCard = ({
@@ -83,6 +85,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
   onToggleFarmStatus,
   reroutingPlan,
   onHoverEntity,
+  simulationProgress,
 }) => {
   return (
     <div className="flex h-full flex-col">
@@ -186,10 +189,11 @@ export const AppSidebar: FC<AppSidebarProps> = ({
         </ScrollArea>
       </SidebarContent>
 
-      <SidebarFooter className="border-t p-4">
+      <SidebarFooter className="border-t p-4 space-y-2">
         <p className="text-xs text-muted-foreground text-center">
-          Automated disruption simulation running.
+          Next simulation starting...
         </p>
+        <Progress value={simulationProgress} />
       </SidebarFooter>
     </div>
   );

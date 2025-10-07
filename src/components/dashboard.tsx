@@ -20,7 +20,8 @@ import turfDistance from '@turf/distance';
 import { point } from '@turf/helpers';
 
 const NEARBY_RADIUS_KM = 10;
-const SIMULATION_INTERVAL_MS = 20000; // 20 seconds
+const SIMULATION_INTERVAL_MS = 10000; // 10 seconds
+const PROGRESS_UPDATE_INTERVAL_MS = 100;
 const DRAIN_INTERVAL_MS = 3000; // Battery drains every 3 seconds
 const DRAIN_AMOUNT = 2; // Battery drains by 2% each time
 
@@ -33,6 +34,7 @@ export function Dashboard() {
   const [reroutingPlan, setReroutingPlan] =
     useState<OptimizeEnergyReroutingOutput | null>(null);
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
+  const [simulationProgress, setSimulationProgress] = useState(0);
   
   const { user } = useUser();
   const firestore = useFirestore();
@@ -139,25 +141,26 @@ export function Dashboard() {
     }
   };
   const isMounted = useRef(true);
+  const simulationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
 
   const handleSimulateDisruption = useCallback(async () => {
     setReroutingPlan(null);
 
     const onlineFarmsForDisruption = farms.filter(f => f.status === 'online');
     if (onlineFarmsForDisruption.length === 0) {
-      // If no farms are online, maybe turn one on to keep simulation running
       const offlineFarms = farms.filter(f => f.status === 'offline');
       if (offlineFarms.length > 0) {
-        handleToggleFarmStatus(offlineFarms[0].id);
+        handleToggleFarmStatus(offlineFarms[Math.floor(Math.random() * offlineFarms.length)].id);
       }
-      return; // Wait for next cycle
+      return;
     }
     const farmToDisrupt =
       onlineFarmsForDisruption[
         Math.floor(Math.random() * onlineFarmsForDisruption.length)
       ];
 
-    // Create a temporary state for simulation
     let simulatedFarms = farms.map(f =>
         f.id === farmToDisrupt.id ? { ...f, status: 'offline' } : f
     );
@@ -214,17 +217,32 @@ export function Dashboard() {
       if (!isMounted.current) return;
   
       await handleSimulateDisruption();
+
+      if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
+      setSimulationProgress(0);
+
+      const startTime = Date.now();
+      progressIntervalRef.current = setInterval(() => {
+        const elapsedTime = Date.now() - startTime;
+        const progress = Math.min(100, (elapsedTime / SIMULATION_INTERVAL_MS) * 100);
+        setSimulationProgress(progress);
+        if (progress >= 100) {
+          if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
+        }
+      }, PROGRESS_UPDATE_INTERVAL_MS);
+
   
-      // After the disruption and optimization is complete, wait before the next cycle
-      setTimeout(runSimulationCycle, SIMULATION_INTERVAL_MS);
+      if (simulationTimeoutRef.current) clearTimeout(simulationTimeoutRef.current);
+      simulationTimeoutRef.current = setTimeout(runSimulationCycle, SIMULATION_INTERVAL_MS);
     };
   
-    // Start the first cycle
-    const initialTimeoutId = setTimeout(runSimulationCycle, 5000); // Initial delay
+    const initialTimeoutId = setTimeout(runSimulationCycle, 5000); 
   
     return () => {
       isMounted.current = false;
       clearTimeout(initialTimeoutId);
+      if (simulationTimeoutRef.current) clearTimeout(simulationTimeoutRef.current);
+      if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
     };
   }, [handleSimulateDisruption]);
 
@@ -260,6 +278,7 @@ export function Dashboard() {
             onToggleFarmStatus={handleToggleFarmStatus}
             reroutingPlan={reroutingPlan}
             onHoverEntity={setHoveredEntityId}
+            simulationProgress={simulationProgress}
           />
         </Sidebar>
         <div className="flex flex-col h-screen overflow-hidden">
