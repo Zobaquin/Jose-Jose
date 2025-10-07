@@ -140,10 +140,6 @@ export function Dashboard() {
       setPriorityLocations(newLocations);
     }
   };
-  const isMounted = useRef(true);
-  const simulationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
-
 
   const handleSimulateDisruption = useCallback(async () => {
     setReroutingPlan(null);
@@ -202,47 +198,59 @@ export function Dashboard() {
         })),
       };
       const result = await optimizeEnergyRerouting(input);
-      if (isMounted.current) {
-        setReroutingPlan(result);
-      }
+      setReroutingPlan(result);
     } catch (error) {
       console.error('AI optimization failed:', error);
     }
   }, [farms, batteries, priorityLocations, nearbyFarms, nearbyBatteries]);
 
   useEffect(() => {
-    isMounted.current = true;
+    let isMounted = true;
+    let simulationTimeout: NodeJS.Timeout | null = null;
+    let progressInterval: NodeJS.Timeout | null = null;
+
+    const cleanup = () => {
+      isMounted = false;
+      if (simulationTimeout) clearTimeout(simulationTimeout);
+      if (progressInterval) clearInterval(progressInterval);
+    };
   
     const runSimulationCycle = async () => {
-      if (!isMounted.current) return;
+      if (!isMounted) return;
   
       await handleSimulateDisruption();
 
-      if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
+      if (!isMounted) return;
+      
+      // Start progress bar after simulation is complete
+      if (progressInterval) clearInterval(progressInterval);
       setSimulationProgress(0);
 
       const startTime = Date.now();
-      progressIntervalRef.current = setInterval(() => {
+      progressInterval = setInterval(() => {
+        if (!isMounted) {
+          clearInterval(progressInterval!);
+          return;
+        }
         const elapsedTime = Date.now() - startTime;
         const progress = Math.min(100, (elapsedTime / SIMULATION_INTERVAL_MS) * 100);
         setSimulationProgress(progress);
+        
         if (progress >= 100) {
-          if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
+          clearInterval(progressInterval!);
+          // Schedule next simulation only after progress is 100%
+          if (simulationTimeout) clearTimeout(simulationTimeout);
+          simulationTimeout = setTimeout(runSimulationCycle, 0); // Run next cycle immediately
         }
       }, PROGRESS_UPDATE_INTERVAL_MS);
-
-  
-      if (simulationTimeoutRef.current) clearTimeout(simulationTimeoutRef.current);
-      simulationTimeoutRef.current = setTimeout(runSimulationCycle, SIMULATION_INTERVAL_MS);
     };
   
+    // Start the first cycle
     const initialTimeoutId = setTimeout(runSimulationCycle, 5000); 
   
     return () => {
-      isMounted.current = false;
+      cleanup();
       clearTimeout(initialTimeoutId);
-      if (simulationTimeoutRef.current) clearTimeout(simulationTimeoutRef.current);
-      if (progressIntervalRef.current) clearInterval(progressIntervalRef.current);
     };
   }, [handleSimulateDisruption]);
 
