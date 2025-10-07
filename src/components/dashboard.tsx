@@ -49,9 +49,14 @@ export function Dashboard() {
     try {
       const response = await fetch(`/api/geocode?address=${encodeURIComponent(address)}`);
       if (!response.ok) {
-        throw new Error('Failed to geocode address');
+        const errorData = await response.json();
+        throw new Error(errorData.error || `Failed to geocode address. Status: ${response.status}`);
       }
       const homeLocation = await response.json();
+
+      if (homeLocation.error) {
+        throw new Error(homeLocation.error);
+      }
 
       await setDoc(
         userProfileRef,
@@ -62,12 +67,12 @@ export function Dashboard() {
         title: "Address Saved",
         description: "Your home location has been set on the map.",
       });
-    } catch(error) {
+    } catch(error: any) {
         console.error("Failed to set address:", error);
         toast({
             variant: "destructive",
-            title: "Error",
-            description: "Could not save your address. Please try again.",
+            title: "Error Setting Address",
+            description: error.message || "Could not save your address. Please try again.",
         });
     }
   };
