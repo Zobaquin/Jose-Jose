@@ -1,8 +1,8 @@
 "use client";
 
 import type { FC } from "react";
-import { useState, useCallback, useMemo, useEffect } from "react";
-import Map, { Marker, Popup, Source, Layer } from "react-map-gl";
+import { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import Map, { Marker, Popup, Source, Layer, type MapRef } from "react-map-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { lineString } from "@turf/helpers";
 import turfLength from "@turf/length";
@@ -59,7 +59,7 @@ const lineLayer: LineLayer = {
   paint: {
     "line-color": "#facc15",
     "line-width": 2,
-    "line-dasharray": [2, 1],
+    "line-dasharray": [2, 2],
   },
 };
 
@@ -72,6 +72,7 @@ export const GridMap: FC<GridMapProps> = ({
 }) => {
   const apiKey = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
+  const mapRef = useRef<MapRef>(null);
 
   const handleMarkerClick = useCallback((entity: Entity) => {
     setSelectedEntity(entity);
@@ -116,6 +117,33 @@ export const GridMap: FC<GridMapProps> = ({
     };
   }, [reroutingPlan, farms, priorityLocations]);
 
+  useEffect(() => {
+    if (!reroutingPlan) return;
+
+    let animationFrameId: number;
+    let step = 0;
+
+    function animate() {
+      step++;
+      const dashArray = [2, 4];
+      const lineOffset = -(step % (dashArray[0] + dashArray[1]));
+
+      if (mapRef.current) {
+        const map = mapRef.current.getMap();
+        if (map.getLayer(lineLayer.id)) {
+          map.setPaintProperty(lineLayer.id, 'line-dasharray', [2, 2]);
+          map.setPaintProperty(lineLayer.id, 'line-translate', [0, lineOffset]);
+        }
+      }
+
+      animationFrameId = requestAnimationFrame(animate);
+    }
+
+    animate();
+
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [reroutingPlan]);
+
   if (!apiKey) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-muted">
@@ -135,6 +163,7 @@ export const GridMap: FC<GridMapProps> = ({
   return (
     <div className="h-full w-full">
       <Map
+        ref={mapRef}
         mapboxAccessToken={apiKey}
         initialViewState={{
           longitude: center.lng,
