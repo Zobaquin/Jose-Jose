@@ -27,6 +27,7 @@ interface GridMapProps {
   priorityLocations: PriorityLocation[];
   reroutingPlan: OptimizeEnergyReroutingOutput | null;
   center: Location;
+  hoveredEntityId: string | null;
 }
 
 const getEntityIcon = (entity: Entity) => {
@@ -69,6 +70,7 @@ export const GridMap: FC<GridMapProps> = ({
   priorityLocations,
   reroutingPlan,
   center,
+  hoveredEntityId,
 }) => {
   const apiKey = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
@@ -183,7 +185,10 @@ export const GridMap: FC<GridMapProps> = ({
               handleMarkerClick(entity)
             }}
           >
-             <Pin color={getPinColor(entity)} >
+             <Pin
+              color={getPinColor(entity)}
+              isHovered={entity.id === hoveredEntityId}
+            >
               {getEntityIcon(entity)}
              </Pin>
           </Marker>

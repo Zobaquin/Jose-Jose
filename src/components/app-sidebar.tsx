@@ -21,8 +21,6 @@ import {
   Battery as BatteryIcon,
   Bot,
   Zap,
-  Power,
-  PowerOff,
   Wrench,
   ChevronRight,
   Droplets,
@@ -43,6 +41,7 @@ interface AppSidebarProps {
   onSimulateDisruption: () => void;
   isOptimizing: boolean;
   reroutingPlan: OptimizeEnergyReroutingOutput | null;
+  onHoverEntity: (id: string | null) => void;
 }
 
 const EntityCard = ({
@@ -52,6 +51,8 @@ const EntityCard = ({
   icon,
   onToggle,
   isOnline,
+  onMouseEnter,
+  onMouseLeave,
 }: {
   name: string;
   status: string;
@@ -59,8 +60,10 @@ const EntityCard = ({
   icon: React.ReactNode;
   onToggle?: () => void;
   isOnline?: boolean;
+  onMouseEnter: () => void;
+  onMouseLeave: () => void;
 }) => (
-  <Card>
+  <Card onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
       <CardTitle className="text-sm font-medium font-body flex items-center gap-2">
         {icon}
@@ -86,6 +89,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
   onSimulateDisruption,
   isOptimizing,
   reroutingPlan,
+  onHoverEntity,
 }) => {
   return (
     <div className="flex h-full flex-col">
@@ -108,6 +112,8 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                   icon={<Wind className="h-4 w-4" />}
                   onToggle={() => onToggleFarmStatus(farm.id)}
                   isOnline={farm.status === "online"}
+                  onMouseEnter={() => onHoverEntity(farm.id)}
+                  onMouseLeave={() => onHoverEntity(null)}
                 >
                   <p>Capacity: {farm.capacity} MW</p>
                 </EntityCard>
@@ -124,6 +130,8 @@ export const AppSidebar: FC<AppSidebarProps> = ({
                   name={battery.name}
                   status={battery.status}
                   icon={<BatteryIcon className="h-4 w-4" />}
+                  onMouseEnter={() => onHoverEntity(battery.id)}
+                  onMouseLeave={() => onHoverEntity(null)}
                 >
                   <p>Level: {battery.level}%</p>
                   <p>

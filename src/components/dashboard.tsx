@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import {
   SidebarProvider,
   Sidebar,
-  SidebarInset,
 } from "@/components/ui/sidebar";
 import { GridMap } from "@/components/grid-map";
 import {
@@ -28,6 +27,7 @@ export function Dashboard() {
   const [reroutingPlan, setReroutingPlan] =
     useState<OptimizeEnergyReroutingOutput | null>(null);
   const [isOptimizing, setIsOptimizing] = useState(false);
+  const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
   const { toast } = useToast();
 
   const handleToggleFarmStatus = (farmId: string) => {
@@ -146,6 +146,7 @@ export function Dashboard() {
             onSimulateDisruption={handleSimulateDisruption}
             isOptimizing={isOptimizing}
             reroutingPlan={reroutingPlan}
+            onHoverEntity={setHoveredEntityId}
           />
         </Sidebar>
         <div className="flex flex-col h-screen overflow-hidden">
@@ -157,6 +158,7 @@ export function Dashboard() {
               priorityLocations={priorityLocations}
               reroutingPlan={reroutingPlan}
               center={center}
+              hoveredEntityId={hoveredEntityId}
             />
           </main>
         </div>
