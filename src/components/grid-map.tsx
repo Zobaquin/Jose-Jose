@@ -19,6 +19,7 @@ import type { Farm, Battery, PriorityLocation, Location } from "@/lib/types";
 import type { OptimizeEnergyReroutingOutput } from "@/ai/flows/optimize-energy-rerouting";
 import { Pin } from "./ui/pin";
 import type { LineLayer } from "react-map-gl";
+import { initialFarms, initialBatteries } from "@/lib/data";
 
 type Entity = (Farm & { type: "farm" }) | (Battery & { type: "battery" }) | (PriorityLocation & { type: "location" });
 
@@ -79,6 +80,10 @@ export const GridMap: FC<GridMapProps> = ({
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
   const mapRef = useRef<MapRef>(null);
 
+  const allFarmsAndBatteriesForRerouting = useMemo(() => [
+    ...initialFarms, ...initialBatteries
+  ], []);
+
   const handleMarkerClick = useCallback((entity: Entity) => {
     setSelectedEntity(entity);
   }, []);
@@ -91,14 +96,13 @@ export const GridMap: FC<GridMapProps> = ({
     if (!reroutingPlan) return null;
 
     const features = reroutingPlan.reroutingPlan.map((plan) => {
-      const allFarms = initialFarms;
-      const fromFarm = allFarms.find((f) => f.name === plan.farmLocation);
+      const fromEntity = allFarmsAndBatteriesForRerouting.find((f) => f.name === plan.farmLocation);
       const toLocation = priorityLocations.find(
         (p) => p.name === plan.priorityLocation
       );
 
-      if (fromFarm && toLocation) {
-        const from = [fromFarm.location.lng, fromFarm.location.lat];
+      if (fromEntity && toLocation) {
+        const from = [fromEntity.location.lng, fromEntity.location.lat];
         const to = [toLocation.location.lng, toLocation.location.lat];
         const line = lineString([from, to]);
         const length = turfLength(line, { units: "kilometers" });
@@ -121,40 +125,43 @@ export const GridMap: FC<GridMapProps> = ({
       type: "FeatureCollection",
       features,
     };
-  }, [reroutingPlan, priorityLocations]);
+  }, [reroutingPlan, priorityLocations, allFarmsAndBatteriesForRerouting]);
 
   useEffect(() => {
-    if (!reroutingPlan) return;
+    if (!reroutingPlan || !mapRef.current) return;
 
     let animationFrameId: number;
     let step = 0;
+    const map = mapRef.current.getMap();
 
     function animate() {
       step++;
-      const dashArray = [2, 4];
+      const dashArray = [2, 4]; // This creates a repeating pattern
       const lineOffset = -(step % (dashArray[0] + dashArray[1]));
 
-      if (mapRef.current) {
-        const map = mapRef.current.getMap();
-        if (map.getLayer(lineLayer.id)) {
-          map.setPaintProperty(lineLayer.id, 'line-dasharray', [2, 2]);
-          map.setPaintProperty(lineLayer.id, 'line-translate', [0, lineOffset]);
-        }
+      if (map.getLayer(lineLayer.id)) {
+        map.setPaintProperty(lineLayer.id, 'line-dasharray', [2, 2]);
+        map.setPaintProperty(lineLayer.id, 'line-translate', [0, lineOffset]);
       }
-
+      
       animationFrameId = requestAnimationFrame(animate);
     }
-
-    animate();
+    
+    if (map.isStyleLoaded()) {
+      animate();
+    } else {
+      map.once('load', animate);
+    }
 
     return () => cancelAnimationFrame(animationFrameId);
   }, [reroutingPlan]);
+
 
   if (!apiKey) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-muted">
         <p className="text-destructive-foreground bg-destructive p-4 rounded-md">
-          La clave de API de Mapbox no está configurada.
+          Mapbox API key is not configured.
         </p>
       </div>
     );
