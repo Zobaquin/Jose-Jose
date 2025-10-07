@@ -217,7 +217,7 @@ export const GridMap: FC<GridMapProps> = ({
 
         {homeLocation && (
            <Marker longitude={homeLocation.lng} latitude={homeLocation.lat}>
-             <Pin color="#fb923c">
+             <Pin color="#fb923c" className="z-20">
                <Home className="h-5 w-5 text-white" />
              </Pin>
            </Marker>

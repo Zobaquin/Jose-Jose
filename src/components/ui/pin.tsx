@@ -24,7 +24,7 @@ export function Pin({ color = '#1d4ed8', isHovered = false, className, children 
   return (
     <div
       className={cn(
-        'w-8 h-8 rounded-full flex items-center justify-center z-10',
+        'w-8 h-8 rounded-full flex items-center justify-center',
         className
       )}
       style={shadowStyle}
