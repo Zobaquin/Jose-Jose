@@ -9,9 +9,14 @@ import Map, {
   Source,
   Layer,
   type MapRef,
+  useControl,
+  ControlPosition,
 } from 'react-map-gl';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
+import MapboxGeocoder from '@mapbox/mapbox-gl-geocoder';
+import '@mapbox/mapbox-gl-geocoder/dist/mapbox-gl-geocoder.css';
+
 import { lineString } from '@turf/helpers';
 import turfLength from '@turf/length';
 import {
@@ -44,6 +49,7 @@ interface GridMapProps {
   hoveredEntityId: string | null;
   homeLocation?: Location | null;
   userAddress?: string | null;
+  onAddressSelect: (address: string, coordinates: [number, number]) => void;
 }
 
 const getEntityIcon = (entity: Entity) => {
@@ -83,6 +89,30 @@ const lineLayer: LineLayer = {
   },
 };
 
+const GeocoderControl = (props: {
+  mapboxAccessToken: string;
+  position: ControlPosition;
+  onResult: (e: any) => void;
+}) => {
+  const geocoder = useControl<MapboxGeocoder>(
+    () => {
+      const ctrl = new MapboxGeocoder({
+        ...props,
+        marker: false,
+        accessToken: props.mapboxAccessToken,
+      });
+      ctrl.on('result', props.onResult);
+      return ctrl;
+    },
+    {
+      position: props.position,
+    }
+  );
+
+  return null;
+};
+
+
 const HomeMarker = ({ homeLocation }: { homeLocation: Location }) => {
   const map = useMap();
   const markerContainer = useMemo(() => {
@@ -121,6 +151,7 @@ export const GridMap: FC<GridMapProps> = ({
   hoveredEntityId,
   homeLocation,
   userAddress,
+  onAddressSelect
 }) => {
   const apiKey = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
@@ -225,12 +256,6 @@ export const GridMap: FC<GridMapProps> = ({
 
   return (
     <div className="h-full w-full relative">
-      {userAddress && (
-        <div className="absolute top-4 left-4 z-10 bg-background/80 p-2 rounded-md shadow-lg flex items-center gap-2">
-          <MapPin className="h-4 w-4 text-primary" />
-          <span className="text-xs font-medium">{userAddress}</span>
-        </div>
-      )}
       <Map
         ref={mapRef}
         mapboxAccessToken={apiKey}
@@ -243,6 +268,13 @@ export const GridMap: FC<GridMapProps> = ({
         mapStyle="mapbox://styles/mapbox/dark-v11"
         key={`${center.lat}-${center.lng}`}
       >
+        <GeocoderControl
+            mapboxAccessToken={apiKey}
+            position="top-right"
+            onResult={(e: any) =>
+                onAddressSelect(e.result.place_name, e.result.center)
+            }
+        />
         {allEntities.map(entity => (
           <Marker
             key={`${entity.type}-${entity.id}`}
@@ -276,7 +308,7 @@ export const GridMap: FC<GridMapProps> = ({
               </h3>
               {selectedEntity.type === 'farm' && (
                 <>
-                  <StatusBadge status={selected.status} />
+                  <StatusBadge status={selectedEntity.status} />
                   <p className="text-sm mt-2">
                     Capacity: {selectedEntity.capacity} MW
                   </p>

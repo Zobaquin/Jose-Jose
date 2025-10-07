@@ -16,7 +16,6 @@ import { AppSidebar } from "./app-sidebar";
 import { Header } from "./header";
 import { useDoc, useUser, useFirestore, useMemoFirebase } from "@/firebase";
 import { doc, setDoc } from "firebase/firestore";
-import { SetAddress } from "./set-address";
 import turfDistance from "@turf/distance";
 import { point } from "@turf/helpers";
 
@@ -44,20 +43,46 @@ export function Dashboard() {
 
   const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
 
-  const handleAddressSet = async (address: string) => {
+  const handleAddressSet = async (address: string, coordinates?: [number, number]) => {
     if (!userProfileRef) return;
+    
+    let homeLocation: {lng: number, lat: number} | null = null;
+    
+    if (coordinates) {
+        homeLocation = { lng: coordinates[0], lat: coordinates[1] };
+    } else {
+        try {
+            const response = await fetch(`/api/geocode?address=${encodeURIComponent(address)}`);
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || `Failed to geocode address. Status: ${response.status}`);
+            }
+            const geocoded = await response.json();
+            if (geocoded.error) {
+                throw new Error(geocoded.error);
+            }
+            homeLocation = geocoded;
+        } catch (error: any) {
+            console.error("Error in handleAddressSet geocoding:", error);
+            toast({
+                variant: "destructive",
+                title: "Error Geocoding Address",
+                description: error.message || "Could not find coordinates for the address.",
+            });
+            return; // Stop if geocoding fails
+        }
+    }
+
+    if (!homeLocation) {
+        toast({
+            variant: "destructive",
+            title: "Error Setting Address",
+            description: "Could not determine location from address.",
+        });
+        return;
+    }
+
     try {
-      const response = await fetch(`/api/geocode?address=${encodeURIComponent(address)}`);
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || `Failed to geocode address. Status: ${response.status}`);
-      }
-      const homeLocation = await response.json();
-
-      if (homeLocation.error) {
-        throw new Error(homeLocation.error);
-      }
-
       await setDoc(
         userProfileRef,
         { address, homeLocation },
@@ -68,11 +93,11 @@ export function Dashboard() {
         description: "Your home location has been set on the map.",
       });
     } catch(error: any) {
-        console.error("Error in handleAddressSet:", error);
+        console.error("Error in handleAddressSet saving to Firestore:", error);
         toast({
             variant: "destructive",
-            title: "Error Setting Address",
-            description: error.message || "Could not save your address. Please try again.",
+            title: "Error Saving Address",
+            description: error.message || "Could not save your address to your profile.",
         });
     }
   };
@@ -211,10 +236,6 @@ export function Dashboard() {
     return { lat: avgLat, lng: avgLng };
   }, [farms, batteries, priorityLocations, userProfile]);
 
-  if (user && userProfile && !userProfile.homeLocation) {
-    return <SetAddress onAddressSet={handleAddressSet} />;
-  }
-
   return (
     <SidebarProvider>
       <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] h-screen w-full bg-background">
@@ -241,6 +262,7 @@ export function Dashboard() {
               hoveredEntityId={hoveredEntityId}
               homeLocation={userProfile?.homeLocation}
               userAddress={userProfile?.address}
+              onAddressSelect={handleAddressSet}
             />
           </main>
         </div>
