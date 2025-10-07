@@ -1,14 +1,9 @@
 "use client";
 
-import {
-  APIProvider,
-  Map,
-  AdvancedMarker,
-  InfoWindow,
-  Pin,
-} from "@vis.gl/react-google-maps";
 import type { FC } from "react";
 import { useState, useCallback } from "react";
+import Map, { Marker, Popup } from "react-map-gl";
+import "mapbox-gl/dist/mapbox-gl.css";
 import {
   Wind,
   BatteryFull,
@@ -19,6 +14,7 @@ import {
 import { StatusBadge } from "./status-badge";
 import type { Farm, Battery, PriorityLocation, Location } from "@/lib/types";
 import type { OptimizeEnergyReroutingOutput } from "@/ai/flows/optimize-energy-rerouting";
+import { Pin } from "./ui/pin";
 
 type Entity = (Farm & { type: "farm" }) | (Battery & { type: "battery" }) | (PriorityLocation & { type: "location" });
 
@@ -60,7 +56,7 @@ export const GridMap: FC<GridMapProps> = ({
   priorityLocations,
   center,
 }) => {
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const apiKey = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
 
   const handleMarkerClick = useCallback((entity: Entity) => {
@@ -75,7 +71,7 @@ export const GridMap: FC<GridMapProps> = ({
     return (
       <div className="flex h-full w-full items-center justify-center bg-muted">
         <p className="text-destructive-foreground bg-destructive p-4 rounded-md">
-          Google Maps API key is missing.
+          La clave de API de Mapbox no está configurada.
         </p>
       </div>
     );
@@ -89,53 +85,62 @@ export const GridMap: FC<GridMapProps> = ({
 
   return (
     <div className="h-full w-full">
-      <APIProvider apiKey={apiKey}>
-        <Map
-          mapId="gridguard-map"
-          center={center}
-          zoom={13}
-          gestureHandling={"greedy"}
-          disableDefaultUI={true}
-          mapTypeControl={false}
-          streetViewControl={false}
-          fullscreenControl={false}
-        >
-          {allEntities.map((entity) => (
-            <AdvancedMarker
-              key={`${entity.type}-${entity.id}`}
-              position={entity.location}
-              onClick={() => handleMarkerClick(entity)}
-            >
-              <Pin background={getPinColor(entity)} glyph={getEntityIcon(entity)} borderColor={getPinColor(entity)} />
-            </AdvancedMarker>
-          ))}
-          {selectedEntity && (
-            <InfoWindow
-              position={selectedEntity.location}
-              onCloseClick={handleInfoWindowClose}
-            >
-              <div className="p-2 font-body">
-                <h3 className="font-bold text-base font-headline mb-1">{selectedEntity.name}</h3>
-                {selectedEntity.type === 'farm' && (
-                  <>
-                    <StatusBadge status={selectedEntity.status} />
-                    <p className="text-sm mt-2">Capacity: {selectedEntity.capacity} MW</p>
-                  </>
-                )}
-                {selectedEntity.type === 'battery' && (
-                  <>
-                    <StatusBadge status={selectedEntity.status} />
-                    <p className="text-sm mt-2">Level: {selectedEntity.level}%</p>
-                  </>
-                )}
-                {selectedEntity.type === 'location' && (
-                    <p className="text-sm mt-1">Demand: {selectedEntity.demand} MW</p>
-                )}
-              </div>
-            </InfoWindow>
-          )}
-        </Map>
-      </APIProvider>
+      <Map
+        mapboxAccessToken={apiKey}
+        initialViewState={{
+          longitude: center.lng,
+          latitude: center.lat,
+          zoom: 12
+        }}
+        style={{width: '100%', height: '100%'}}
+        mapStyle="mapbox://styles/mapbox/dark-v11"
+      >
+        {allEntities.map((entity) => (
+          <Marker
+            key={`${entity.type}-${entity.id}`}
+            longitude={entity.location.lng}
+            latitude={entity.location.lat}
+            onClick={(e) => {
+              e.originalEvent.stopPropagation();
+              handleMarkerClick(entity)
+            }}
+          >
+             <Pin color={getPinColor(entity)} >
+              {getEntityIcon(entity)}
+             </Pin>
+          </Marker>
+        ))}
+
+        {selectedEntity && (
+          <Popup
+            longitude={selectedEntity.location.lng}
+            latitude={selectedEntity.location.lat}
+            onClose={handleInfoWindowClose}
+            closeOnClick={false}
+            anchor="bottom"
+            offset={30}
+          >
+            <div className="p-2 font-body">
+              <h3 className="font-bold text-base font-headline mb-1">{selectedEntity.name}</h3>
+              {selectedEntity.type === 'farm' && (
+                <>
+                  <StatusBadge status={selectedEntity.status} />
+                  <p className="text-sm mt-2">Capacity: {selectedEntity.capacity} MW</p>
+                </>
+              )}
+              {selectedEntity.type === 'battery' && (
+                <>
+                  <StatusBadge status={selectedEntity.status} />
+                  <p className="text-sm mt-2">Level: {selectedEntity.level}%</p>
+                </>
+              )}
+              {selectedEntity.type === 'location' && (
+                  <p className="text-sm mt-1">Demand: {selectedEntity.demand} MW</p>
+              )}
+            </div>
+          </Popup>
+        )}
+      </Map>
     </div>
   );
 };
