@@ -22,6 +22,20 @@ export const initialFarms: Farm[] = [
     capacity: 120,
     status: "maintenance",
   },
+  {
+    id: "farm-4",
+    name: "Delta Wave Power",
+    location: { lat: 37.74, lng: -122.48 },
+    capacity: 90,
+    status: "online",
+  },
+  {
+    id: "farm-5",
+    name: "Epsilon Solar",
+    location: { lat: 37.77, lng: -122.39 },
+    capacity: 75,
+    status: "online",
+  },
 ];
 
 export const initialBatteries: Battery[] = [
@@ -48,6 +62,22 @@ export const initialBatteries: Battery[] = [
     level: 70,
     status: "offline",
     farmId: "farm-3",
+  },
+  {
+    id: "battery-4",
+    name: "Southern Peninsula Storage",
+    location: { lat: 37.73, lng: -122.42 },
+    level: 90,
+    status: "idle",
+    farmId: "farm-4",
+  },
+  {
+    id: "battery-5",
+    name: "Bay Bridge Battery",
+    location: { lat: 37.795, lng: -122.38 },
+    level: 80,
+    status: "idle",
+    farmId: "farm-5",
   },
 ];
 
