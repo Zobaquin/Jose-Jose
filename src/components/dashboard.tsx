@@ -46,18 +46,30 @@ export function Dashboard() {
 
   const handleAddressSet = async (address: string) => {
     if (!userProfileRef) return;
-    // In a real app, you would geocode the address to get lat/lng.
-    // For this demo, we'll use a fixed location for any address.
-    const homeLocation = { lat: 37.75, lng: -122.44 };
-    await setDoc(
-      userProfileRef,
-      { address, homeLocation },
-      { merge: true }
-    );
-    toast({
-      title: "Address Saved",
-      description: "Your home location has been set on the map.",
-    });
+    try {
+      const response = await fetch(`/api/geocode?address=${encodeURIComponent(address)}`);
+      if (!response.ok) {
+        throw new Error('Failed to geocode address');
+      }
+      const homeLocation = await response.json();
+
+      await setDoc(
+        userProfileRef,
+        { address, homeLocation },
+        { merge: true }
+      );
+      toast({
+        title: "Address Saved",
+        description: "Your home location has been set on the map.",
+      });
+    } catch(error) {
+        console.error("Failed to set address:", error);
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Could not save your address. Please try again.",
+        });
+    }
   };
 
   const nearbyFarms = useMemo(() => {
