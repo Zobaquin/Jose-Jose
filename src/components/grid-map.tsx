@@ -26,14 +26,15 @@ import {
   School,
   Building,
   Home,
-  MapPin,
 } from 'lucide-react';
 import { StatusBadge } from './status-badge';
 import type { Farm, Battery, PriorityLocation, Location } from '@/lib/types';
 import type { OptimizeEnergyReroutingOutput } from '@/ai/flows/optimize-energy-rerouting';
 import { Pin } from './ui/pin';
 import type { LineLayer } from 'react-map-gl';
-import { initialFarms, initialBatteries } from '@/lib/data';
+import { initialBatteries, initialFarms } from '@/lib/data';
+import { useToast } from '@/hooks/use-toast';
+
 
 type Entity =
   | (Farm & { type: 'farm' })
@@ -93,15 +94,20 @@ const GeocoderControl = (props: {
   mapboxAccessToken: string;
   position: ControlPosition;
   onResult: (e: any) => void;
+  onError: (e: any) => void;
 }) => {
-  const geocoder = useControl<MapboxGeocoder>(
+  const geocoderRef = useRef<MapboxGeocoder | null>(null);
+
+  useControl<MapboxGeocoder>(
     () => {
       const ctrl = new MapboxGeocoder({
         ...props,
         marker: false,
         accessToken: props.mapboxAccessToken,
       });
+      geocoderRef.current = ctrl;
       ctrl.on('result', props.onResult);
+      ctrl.on('error', props.onError);
       return ctrl;
     },
     {
@@ -156,6 +162,7 @@ export const GridMap: FC<GridMapProps> = ({
   const apiKey = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
   const mapRef = useRef<MapRef>(null);
+  const { toast } = useToast();
 
   const allFarmsAndBatteriesForRerouting = useMemo(
     () => [...initialFarms, ...initialBatteries],
@@ -169,6 +176,15 @@ export const GridMap: FC<GridMapProps> = ({
   const handleInfoWindowClose = useCallback(() => {
     setSelectedEntity(null);
   }, []);
+
+  const handleGeocodeError = useCallback((error: any) => {
+    console.error("Geocoder error:", error);
+    toast({
+      variant: "destructive",
+      title: "Address not found",
+      description: "Could not find the specified address. Please try again.",
+    });
+  }, [toast]);
 
   const reroutingGeoJSON = useMemo(() => {
     if (!reroutingPlan) return null;
@@ -256,6 +272,11 @@ export const GridMap: FC<GridMapProps> = ({
 
   return (
     <div className="h-full w-full relative">
+       {userAddress && (
+        <div className="absolute top-16 left-2 z-10 bg-black/50 text-white p-2 rounded-md max-w-sm text-sm">
+          <span className="font-bold">Home:</span> {userAddress}
+        </div>
+      )}
       <Map
         ref={mapRef}
         mapboxAccessToken={apiKey}
@@ -274,6 +295,7 @@ export const GridMap: FC<GridMapProps> = ({
             onResult={(e: any) =>
                 onAddressSelect(e.result.place_name, e.result.center)
             }
+            onError={handleGeocodeError}
         />
         {allEntities.map(entity => (
           <Marker
@@ -310,7 +332,7 @@ export const GridMap: FC<GridMapProps> = ({
                 <>
                   <StatusBadge status={selectedEntity.status} />
                   <p className="text-sm mt-2">
-                    Capacity: {selectedEntity.capacity} MW
+                    Capacity: {selected.capacity} MW
                   </p>
                 </>
               )}
@@ -349,3 +371,5 @@ function useMap() {
 
   return map;
 }
+
+    
