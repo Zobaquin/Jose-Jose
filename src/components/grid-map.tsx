@@ -67,10 +67,17 @@ const getPinColor = (entity: Entity) => {
     return '#dc2626'; // red
   }
   if (entity.type === 'battery') {
+    if (entity.status === 'discharging') return '#facc15'; // yellow
     if (entity.status !== 'offline') return '#2563eb'; // blue
     return '#dc2626'; // red
   }
-  return '#dc2626'; // red for priority locations
+  if (entity.type === 'location') {
+    const powerLevel = entity.powerLevel || 0;
+    if (powerLevel > 70) return '#dc2626'; // red (high demand, or fully powered)
+    if (powerLevel > 30) return '#f97316'; // orange
+    return '#6b7280'; // grey (low power)
+  }
+  return '#888888'; // default grey
 };
 
 const reroutingLineLayer: LineLayer = {
@@ -98,13 +105,22 @@ const connectionLineLayer: LineLayer = {
       ],
       'line-dasharray': [
         'case',
-        ['==', ['get', 'status'], 'online'],
-        ['literal', [1, 0]], // Solid line for online status
-        ['literal', [2, 2]]  // Dashed line for other statuses
+        ['!=', ['get', 'status'], 'online'],
+        ['literal', [2, 2]],
+        ['literal', [1, 0]]
       ]
     }
   };
-
+  
+const batteryLocationConnectionLineLayer: LineLayer = {
+    id: 'battery-location-connection-lines',
+    type: 'line',
+    paint: {
+        'line-width': 1.5,
+        'line-color': '#9ca3af', // gray-400
+        'line-dasharray': [3, 3]
+    }
+};
 
 const HomeMarker = ({ homeLocation, map }: { homeLocation: Location, map: mapboxgl.Map | null }) => {
   const markerRef = useRef<mapboxgl.Marker | null>(null);
@@ -115,6 +131,11 @@ const HomeMarker = ({ homeLocation, map }: { homeLocation: Location, map: mapbox
       markerRef.current = new mapboxgl.Marker(elRef.current)
         .setLngLat([homeLocation.lng, homeLocation.lat])
         .addTo(map);
+    }
+    
+    return () => {
+      markerRef.current?.remove();
+      markerRef.current = null;
     }
   }, [map, homeLocation]);
 
@@ -173,6 +194,25 @@ export const GridMap: FC<GridMapProps> = ({
     };
   }, [farms, batteries]);
 
+  const batteryLocationConnectionsGeoJSON = useMemo(() => {
+    const features = priorityLocations.map(loc => {
+        const battery = batteries.find(b => b.id === loc.batteryId);
+        if (!battery) return null;
+
+        const from = [battery.location.lng, battery.location.lat];
+        const to = [loc.location.lng, loc.location.lat];
+        const line = lineString([from, to], {
+            batteryId: battery.id,
+            locationId: loc.id,
+        });
+        return line;
+    }).filter(Boolean);
+
+    return {
+        type: 'FeatureCollection',
+        features,
+    };
+}, [batteries, priorityLocations]);
 
   const reroutingGeoJSON = useMemo(() => {
     if (!reroutingPlan) return null;
@@ -272,6 +312,10 @@ export const GridMap: FC<GridMapProps> = ({
             <Layer {...connectionLineLayer} />
         </Source>
 
+        <Source id="battery-location-connections-source" type="geojson" data={batteryLocationConnectionsGeoJSON}>
+            <Layer {...batteryLocationConnectionLineLayer} />
+        </Source>
+
         {allEntities.map(entity => (
           <Marker
             key={`${entity.type}-${entity.id}`}
@@ -287,8 +331,8 @@ export const GridMap: FC<GridMapProps> = ({
             </Pin>
           </Marker>
         ))}
-
-        {homeLocation && mapRef.current && <HomeMarker homeLocation={homeLocation} map={mapRef.current.getMap()} />}
+        
+        {homeLocation && mapRef.current?.getMap() && <HomeMarker homeLocation={homeLocation} map={mapRef.current.getMap()} />}
 
 
         {selectedEntity && (
@@ -319,7 +363,10 @@ export const GridMap: FC<GridMapProps> = ({
                 </>
               )}
               {selectedEntity.type === 'location' && (
-                <p className="text-sm mt-1">Demand: {selectedEntity.demand} MW</p>
+                 <>
+                  <p className="text-sm mt-1">Demand: {selectedEntity.demand} MW</p>
+                  <p className="text-sm mt-1">Power: {selectedEntity.powerLevel}%</p>
+                </>
               )}
             </div>
           </Popup>

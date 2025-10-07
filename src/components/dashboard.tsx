@@ -21,12 +21,14 @@ import turfDistance from '@turf/distance';
 import { point } from '@turf/helpers';
 
 const NEARBY_RADIUS_KM = 10;
-const SIMULATION_INTERVAL = 3 * 60 * 1000; // 3 minutes
+const SIMULATION_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes
+const DRAIN_INTERVAL_MS = 3000; // Battery drains every 3 seconds
+const DRAIN_AMOUNT = 2; // Battery drains by 2% each time
 
 export function Dashboard() {
   const [farms, setFarms] = useState<Farm[]>(initialFarms);
   const [batteries, setBatteries] = useState<Battery[]>(initialBatteries);
-  const [priorityLocations] = useState<PriorityLocation[]>(
+  const [priorityLocations, setPriorityLocations] = useState<PriorityLocation[]>(
     initialPriorityLocations
   );
   const [reroutingPlan, setReroutingPlan] =
@@ -44,6 +46,37 @@ export function Dashboard() {
   }, [user, firestore]);
 
   const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
+
+  // Drain effect for batteries and locations
+  useEffect(() => {
+    const drainInterval = setInterval(() => {
+      let batteryDrained = false;
+      
+      const newBatteries = batteries.map(b => {
+        if (b.status === 'discharging' && b.level > 0) {
+          batteryDrained = true;
+          return { ...b, level: Math.max(0, b.level - DRAIN_AMOUNT) };
+        }
+        return b;
+      });
+
+      if (batteryDrained) {
+        setBatteries(newBatteries);
+
+        const newLocations = priorityLocations.map(loc => {
+          const supplyingBattery = newBatteries.find(b => b.id === loc.batteryId);
+          if (supplyingBattery && supplyingBattery.status === 'discharging') {
+            const newPowerLevel = Math.round((supplyingBattery.level / 100) * 100);
+            return { ...loc, powerLevel: newPowerLevel };
+          }
+          return loc;
+        });
+        setPriorityLocations(newLocations);
+      }
+    }, DRAIN_INTERVAL_MS);
+
+    return () => clearInterval(drainInterval);
+  }, [batteries, priorityLocations]);
 
   const nearbyFarms = useMemo(() => {
     if (!userProfile?.homeLocation) return farms;
@@ -92,20 +125,20 @@ export function Dashboard() {
     if (targetFarm) {
       const newBatteries = batteries.map(b => {
         if (b.farmId === farmId) {
-          return {
-            ...b,
-            status: targetFarm?.status === 'online' ? 'idle' : 'offline',
-          };
+          const newStatus = targetFarm?.status === 'online' ? 'idle' : 'discharging';
+          return { ...b, status: newStatus };
         }
         return b;
       });
       setBatteries(newBatteries);
-      toast({
-        title: `Farm ${targetFarm.name} is now ${targetFarm.status}.`,
-        description: `Associated battery is now ${
-          targetFarm.status === 'online' ? 'idle' : 'offline'
-        }.`,
-      });
+
+      const newLocations = priorityLocations.map(loc => {
+        if (targetFarm?.status === 'online' && loc.batteryId === batteries.find(b => b.farmId === farmId)?.id) {
+          return {...loc, powerLevel: 100};
+        }
+        return loc;
+      })
+      setPriorityLocations(newLocations);
     }
   };
 
@@ -113,14 +146,8 @@ export function Dashboard() {
     setIsOptimizing(true);
     setReroutingPlan(null);
 
-    // Find a random online farm to take offline for the simulation
     const onlineFarmsForDisruption = farms.filter(f => f.status === 'online');
     if (onlineFarmsForDisruption.length === 0) {
-      toast({
-        variant: 'destructive',
-        title: 'Simulation Skipped',
-        description: 'No online farms to disrupt.',
-      });
       setIsOptimizing(false);
       return;
     }
@@ -129,12 +156,11 @@ export function Dashboard() {
         Math.floor(Math.random() * onlineFarmsForDisruption.length)
       ];
 
-    // Simulate taking it offline
     const simulatedFarms = farms.map(f =>
       f.id === farmToDisrupt.id ? { ...f, status: 'offline' } : f
     );
     const simulatedBatteries = batteries.map(b =>
-      b.farmId === farmToDisrupt.id ? { ...b, status: 'offline' } : b
+      b.farmId === farmToDisrupt.id ? { ...b, status: 'discharging' } : b
     );
 
     const disruptedLocation = 'Downtown Grid';
@@ -151,19 +177,11 @@ export function Dashboard() {
       );
 
     if (onlineFarms.length === 0) {
-      toast({
-        variant: 'destructive',
-        title: 'Optimization Failed',
-        description: 'No online farms available to reroute energy.',
-      });
       setIsOptimizing(false);
       return;
     }
-
-    toast({
-      title: 'Simulating Disruption...',
-      description: `${farmToDisrupt.name} went offline. AI is optimizing the grid.`,
-    });
+    setFarms(simulatedFarms);
+    setBatteries(simulatedBatteries);
 
     try {
       const input = {
@@ -179,8 +197,6 @@ export function Dashboard() {
         })),
       };
       const result = await optimizeEnergyRerouting(input);
-      setFarms(simulatedFarms);
-      setBatteries(simulatedBatteries);
       setReroutingPlan(result);
     } catch (error) {
       console.error('AI optimization failed:', error);
@@ -198,7 +214,7 @@ export function Dashboard() {
     // Run simulation on mount
     handleSimulateDisruption();
     // Then run simulation every 3 minutes
-    const intervalId = setInterval(handleSimulateDisruption, SIMULATION_INTERVAL);
+    const intervalId = setInterval(handleSimulateDisruption, SIMULATION_INTERVAL_MS);
     return () => clearInterval(intervalId); // Cleanup interval on unmount
   }, [handleSimulateDisruption]);
 

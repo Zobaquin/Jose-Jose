@@ -28,6 +28,8 @@ export interface PriorityLocation {
   name: string;
   location: Location;
   demand: number; // in MW
+  batteryId: string;
+  powerLevel: number; // percentage
 }
 
 export interface UserProfile {

@@ -162,17 +162,23 @@ export const initialPriorityLocations: PriorityLocation[] = [
     name: "General Hospital",
     location: { lat: 37.765, lng: -122.435 },
     demand: 50,
+    batteryId: "battery-1",
+    powerLevel: 100,
   },
   {
     id: "loc-2",
     name: "Civic Center",
     location: { lat: 37.779, lng: -122.419 },
     demand: 30,
+    batteryId: "battery-2",
+    powerLevel: 100,
   },
   {
     id: "loc-3",
     name: "Primary School District",
     location: { lat: 37.78, lng: -122.46 },
     demand: 20,
+    batteryId: "battery-3",
+    powerLevel: 100,
   },
 ];
