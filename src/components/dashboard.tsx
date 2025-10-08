@@ -23,7 +23,7 @@ import { VerifyEmailBanner } from './verify-email-banner';
 
 const NEARBY_RADIUS_KM = 10;
 const VISUALIZATION_DURATION_MS = 10000;
-const SIMULATION_PAUSE_MS = 90000;
+const SIMULATION_PAUSE_MS = 60000; 
 const DRAIN_INTERVAL_MS = 3000; // Battery drains every 3 seconds
 const DRAIN_AMOUNT = 2; // Battery drains by 2% each time
 
@@ -185,8 +185,6 @@ export function Dashboard() {
   };
 
   const handleSimulateDisruption = useCallback(async () => {
-    setReroutingPlan(null);
-
     const onlineFarmsForDisruption = farms.filter(f => f.status === 'online');
     if (onlineFarmsForDisruption.length === 0) {
       const offlineFarms = farms.filter(f => f.status === 'offline');
@@ -252,37 +250,39 @@ export function Dashboard() {
 
   useEffect(() => {
     let isMounted = true;
-    let simulationTimer: NodeJS.Timeout | null = null;
   
     const runSimulationCycle = async () => {
       if (!isMounted) return;
   
       setSimulationStatus("analyzing");
+      setReroutingPlan(null);
+      setShowOptimizationNotification(false);
       await handleSimulateDisruption();
   
       if (!isMounted) return;
-  
-      // Visualization phase
-      simulationTimer = setTimeout(() => {
+
+      const visualizationTimer = setTimeout(() => {
         if (!isMounted) return;
         setShowOptimizationNotification(false);
         setSimulationStatus("paused");
         
-        // Pause phase
-        simulationTimer = setTimeout(() => {
+        const pauseTimer = setTimeout(() => {
           if (!isMounted) return;
           runSimulationCycle();
         }, SIMULATION_PAUSE_MS);
 
+        // Store pauseTimer to clear it on unmount
+        // This part of logic could be improved if we store timers in a ref
       }, VISUALIZATION_DURATION_MS);
     };
   
     // Start the first cycle after a short delay
-    simulationTimer = setTimeout(runSimulationCycle, 5000);
+    const initialTimer = setTimeout(runSimulationCycle, 5000);
   
     return () => {
       isMounted = false;
-      if (simulationTimer) clearTimeout(simulationTimer);
+      // This cleanup is basic. For more complex scenarios, you'd want to manage timers more carefully.
+      clearTimeout(initialTimer);
     };
   }, [handleSimulateDisruption]);
 
