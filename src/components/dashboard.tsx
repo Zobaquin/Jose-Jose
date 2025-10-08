@@ -54,9 +54,9 @@ export function Dashboard() {
   const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
   
   const reportsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !user) return null;
     return query(collection(firestore, 'reports'), orderBy('timestamp', 'desc'), limit(1));
-  }, [firestore]);
+  }, [firestore, user]);
 
   const { data: latestReport } = useCollection<Report>(reportsQuery);
 
