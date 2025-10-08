@@ -38,3 +38,22 @@ export interface UserProfile {
   address?: string;
   homeLocation?: Location;
 }
+
+export interface Report {
+    id: string;
+    entityType: 'Farm' | 'Battery';
+    entityId: string;
+    description: string;
+    reportedBy: string;
+    userId: string;
+    timestamp: {
+      seconds: number;
+      nanoseconds: number;
+    };
+}
+
+export interface AISummary {
+  reportId: string;
+  summary: string;
+  location: Location;
+}

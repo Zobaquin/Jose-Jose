@@ -170,6 +170,22 @@
         "demandLevel",
         "locationId"
       ]
+    },
+    "Report": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Report",
+      "type": "object",
+      "description": "Represents a user-submitted report about a grid entity.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the report." },
+        "userId": { "type": "string", "description": "The ID of the user who submitted the report." },
+        "reportedBy": { "type": "string", "description": "The email of the user who submitted the report." },
+        "entityType": { "type": "string", "enum": ["Farm", "Battery"], "description": "The type of the reported entity." },
+        "entityId": { "type": "string", "description": "The ID of the reported entity." },
+        "description": { "type": "string", "description": "The user's description of the issue." },
+        "timestamp": { "type": "object", "description": "The server timestamp when the report was created." }
+      },
+      "required": ["userId", "reportedBy", "entityType", "entityId", "description", "timestamp"]
     }
   },
   "auth": {
@@ -266,8 +282,24 @@
             }
           ]
         }
+      },
+       {
+        "path": "/reports/{reportId}",
+        "definition": {
+          "entityName": "Report",
+          "schema": {
+            "$ref": "#/backend/entities/Report"
+          },
+          "description": "Stores user-submitted reports. All authenticated users can read, but only creators can write.",
+          "params": [
+            {
+              "name": "reportId",
+              "description": "The unique identifier of the report."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "The Firestore structure is designed to support the GridGuard application's requirements, focusing on real-time data ingestion, automated energy rerouting, and visualization via Mapbox. The structure emphasizes Authorization Independence and supports QAPs through structural segregation and path-based ownership.\n\n1.  **User Data:** User profiles are stored in `/users/{userId}`.  This enables straightforward path-based ownership for user-specific data. No denormalization is required here as user access is primarily managed through authentication.\n\n2.  **Farms:** Farm data is stored in the `/farms/{farmId}` collection. This collection stores general information about each farm. No denormalization is required for basic farm information access, but authorization to modify farm information would require a separate access control mechanism, such as an 'ownerId' field on the farm object, or a separate `/farms/{farmId}/owners/{userId}` subcollection.\n\n3.  **Batteries:** Battery data is stored within farm documents in a subcollection `/farms/{farmId}/batteries/{batteryId}`.  This reflects the 1:N relationship between farms and batteries.  Since access to batteries depends on the parent farm, denormalization may be needed. If battery access needs to be role-based (e.g., only certain users can manage batteries within a farm), the `members` map with roles can be denormalized to the battery document.\n\n4.  **Priority Locations:** Priority location data is stored in the `/priority_locations/{locationId}` collection. This collection stores information about priority locations that require energy. No denormalization is required for basic location information access.\n\n5.  **Sensor Data:** Sensor data associated with priority locations is stored in the `/priority_locations/{locationId}/sensor_data/{sensorDataId}` subcollection. This reflects the 1:N relationship between priority locations and their sensor readings. This design supports efficient querying of sensor data for specific locations.\n\n**Authorization Independence and QAPs:**\n\n*   **Path-Based Ownership:** The `/users/{userId}` structure enables secure list operations as access control can be based on the `userId`.\n*   **Structural Segregation:** Segregating data based on entity type (farms, batteries, locations) simplifies security rules and ensures that documents within a collection share the same access requirements.\n\nThis structure avoids `get()` calls in security rules, enabling atomic operations and simplifying debugging."
+    "reasoning": "The Firestore structure is designed to support the GridGuard application's requirements, focusing on real-time data ingestion, automated energy rerouting, and visualization via Mapbox. The structure emphasizes Authorization Independence and supports QAPs through structural segregation and path-based ownership.\n\n1.  **User Data:** User profiles are stored in `/users/{userId}`.  This enables straightforward path-based ownership for user-specific data. No denormalization is required here as user access is primarily managed through authentication.\n\n2.  **Farms:** Farm data is stored in the `/farms/{farmId}` collection. This collection stores general information about each farm. No denormalization is required for basic farm information access, but authorization to modify farm information would require a separate access control mechanism, such as an 'ownerId' field on the farm object, or a separate `/farms/{farmId}/owners/{userId}` subcollection.\n\n3.  **Batteries:** Battery data is stored within farm documents in a subcollection `/farms/{farmId}/batteries/{batteryId}`.  This reflects the 1:N relationship between farms and batteries.  Since access to batteries depends on the parent farm, denormalization may be needed. If battery access needs to be role-based (e.g., only certain users can manage batteries within a farm), the `members` map with roles can be denormalized to the battery document.\n\n4.  **Priority Locations:** Priority location data is stored in the `/priority_locations/{locationId}` collection. This collection stores information about priority locations that require energy. No denormalization is required for basic location information access.\n\n5.  **Sensor Data:** Sensor data associated with priority locations is stored in the `/priority_locations/{locationId}/sensor_data/{sensorDataId}` subcollection. This reflects the 1:N relationship between priority locations and their sensor readings. This design supports efficient querying of sensor data for specific locations.\n\n6. **Reports:** User-submitted reports are stored in the `/reports/{reportId}` collection. This allows for easy querying of recent reports across the entire system. Security rules will ensure that users can only create reports, but all authenticated users can read them to see AI-generated summaries on the map.\n\n**Authorization Independence and QAPs:**\n\n*   **Path-Based Ownership:** The `/users/{userId}` structure enables secure list operations as access control can be based on the `userId`.\n*   **Structural Segregation:** Segregating data based on entity type (farms, batteries, locations, reports) simplifies security rules and ensures that documents within a collection share the same access requirements.\n\nThis structure avoids `get()` calls in security rules, enabling atomic operations and simplifying debugging."
   }
 }

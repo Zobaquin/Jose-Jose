@@ -22,14 +22,17 @@ import {
   School,
   Building,
   Home,
+  Bot,
+  X,
 } from 'lucide-react';
 import { StatusBadge } from './status-badge';
-import type { Farm, Battery, PriorityLocation, Location } from '@/lib/types';
+import type { Farm, Battery, PriorityLocation, Location, AISummary } from '@/lib/types';
 import type { OptimizeEnergyReroutingOutput } from '@/ai/flows/optimize-energy-rerouting';
 import { Pin } from './ui/pin';
 import type { LineLayer } from 'react-map-gl';
 import { initialBatteries, initialFarms } from '@/lib/data';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import { Button } from './ui/button';
 
 type Entity =
   | (Farm & { type: 'farm' })
@@ -45,6 +48,8 @@ interface GridMapProps {
   hoveredEntityId: string | null;
   homeLocation?: Location | null;
   showOptimizationNotification: boolean;
+  aiSummary: AISummary | null;
+  onCloseAiSummary: () => void;
 }
 
 const getEntityIcon = (entity: Entity) => {
@@ -104,11 +109,11 @@ const connectionLineLayer: LineLayer = {
         'maintenance', '#f97316', // orange
         '#888888' // default grey
       ],
-      'line-dasharray': [
+       'line-dasharray': [
         'case',
         ['!=', ['get', 'status'], 'online'],
         ['literal', [2, 2]],
-        ['literal', [1,0]]
+        ['literal', [1, 0]]
       ]
     }
   };
@@ -168,6 +173,8 @@ export const GridMap: FC<GridMapProps> = ({
   hoveredEntityId,
   homeLocation,
   showOptimizationNotification,
+  aiSummary,
+  onCloseAiSummary
 }) => {
   const apiKey = process.env.NEXT_PUBLIC_MAPBOX_API_KEY;
   const [selectedEntity, setSelectedEntity] = useState<Entity | null>(null);
@@ -388,6 +395,31 @@ export const GridMap: FC<GridMapProps> = ({
           <Source id="rerouting-source" type="geojson" data={reroutingGeoJSON}>
             <Layer {...reroutingLineLayer} />
           </Source>
+        )}
+        {aiSummary && (
+          <Popup
+            longitude={aiSummary.location.lng}
+            latitude={aiSummary.location.lat}
+            onClose={onCloseAiSummary}
+            closeOnClick={false}
+            anchor="top"
+            offset={30}
+          >
+            <Card className="max-w-sm border-blue-500 border-2">
+              <CardHeader className='pb-2'>
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Bot className="h-4 w-4 text-blue-500" />
+                  AI Report Summary
+                  <Button variant="ghost" size="icon" className="h-6 w-6 ml-auto" onClick={onCloseAiSummary}>
+                     <X className="h-4 w-4" />
+                  </Button>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className='pb-4'>
+                <p className="text-xs">{aiSummary.summary}</p>
+              </CardContent>
+            </Card>
+          </Popup>
         )}
       </Map>
        {showOptimizationNotification && (

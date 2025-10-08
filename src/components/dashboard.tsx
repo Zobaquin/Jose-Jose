@@ -8,20 +8,21 @@ import {
   initialBatteries,
   initialPriorityLocations,
 } from '@/lib/data';
-import type { Farm, Battery, PriorityLocation, UserProfile } from '@/lib/types';
+import type { Farm, Battery, PriorityLocation, UserProfile, Report, AISummary } from '@/lib/types';
 import { optimizeEnergyRerouting } from '@/ai/flows/optimize-energy-rerouting';
+import { summarizeReport } from '@/ai/flows/summarize-report';
 import type { OptimizeEnergyReroutingOutput } from '@/ai/flows/optimize-energy-rerouting';
 import { AppSidebar } from './app-sidebar';
 import { Header } from './header';
-import { useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
-import { useDoc } from '@/firebase/firestore/use-doc';
+import { useUser, useFirestore, useMemoFirebase, useDoc, useCollection } from '@/firebase';
+import { collection, doc, orderBy, query, limit } from 'firebase/firestore';
 import turfDistance from '@turf/distance';
 import { point } from '@turf/helpers';
+import { ReportButton } from './report-button';
 
 const NEARBY_RADIUS_KM = 10;
-const VISUALIZATION_DURATION_MS = 10000; // 10s
-const SIMULATION_PAUSE_MS = 90000; // 90s
+const VISUALIZATION_DURATION_MS = 10000;
+const SIMULATION_PAUSE_MS = 90000;
 const DRAIN_INTERVAL_MS = 3000; // Battery drains every 3 seconds
 const DRAIN_AMOUNT = 2; // Battery drains by 2% each time
 
@@ -38,6 +39,8 @@ export function Dashboard() {
   const [showOptimizationNotification, setShowOptimizationNotification] = useState(false);
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
   const [simulationStatus, setSimulationStatus] = useState<SimulationStatus>("paused");
+  const [aiSummary, setAiSummary] = useState<AISummary | null>(null);
+
 
   const { user } = useUser();
   const firestore = useFirestore();
@@ -48,6 +51,42 @@ export function Dashboard() {
   }, [user, firestore]);
 
   const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
+  
+  const reportsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'reports'), orderBy('timestamp', 'desc'), limit(1));
+  }, [firestore]);
+
+  const { data: latestReport } = useCollection<Report>(reportsQuery);
+
+  useEffect(() => {
+    if (latestReport && latestReport.length > 0 && user) {
+      const report = latestReport[0];
+
+      // Prevent processing the same report multiple times
+      if (aiSummary?.reportId === report.id) return;
+      
+      const entity = report.entityType === 'Farm'
+        ? farms.find(f => f.id === report.entityId)
+        : batteries.find(b => b.id === report.entityId);
+
+      if (entity) {
+        summarizeReport({
+          reportedBy: report.reportedBy,
+          entityType: report.entityType,
+          entityName: entity.name,
+          reportDescription: report.description,
+        }).then(result => {
+          setAiSummary({
+            reportId: report.id,
+            summary: result.summary,
+            location: entity.location
+          });
+        });
+      }
+    }
+  }, [latestReport, user, farms, batteries, aiSummary]);
+
 
   // Drain effect for batteries and locations
   useEffect(() => {
@@ -293,7 +332,10 @@ export function Dashboard() {
               hoveredEntityId={hoveredEntityId}
               homeLocation={userProfile?.homeLocation}
               showOptimizationNotification={showOptimizationNotification}
+              aiSummary={aiSummary}
+              onCloseAiSummary={() => setAiSummary(null)}
             />
+            <ReportButton />
           </main>
         </div>
       </div>
