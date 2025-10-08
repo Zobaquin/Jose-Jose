@@ -21,7 +21,7 @@ export type SummarizeReportInput = z.infer<typeof SummarizeReportInputSchema>;
 
 
 const SummarizeReportOutputSchema = z.object({
-  summary: z.string().describe("A concise, one-sentence summary of the user's report suitable for a map notification."),
+  summary: z.string().describe("A concise, one-sentence summary of the user's report suitable for a map notification. This summary will be publicly visible to other users on the map."),
 });
 export type SummarizeReportOutput = z.infer<typeof SummarizeReportOutputSchema>;
 
