@@ -22,6 +22,7 @@ import {
   Zap,
   ChevronRight,
   Droplets,
+  Loader,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Farm, Battery } from "@/lib/types";
@@ -30,7 +31,6 @@ import { StatusBadge } from "./status-badge";
 import { Switch } from "./ui/switch";
 import { Separator } from "./ui/separator";
 import { Badge } from "./ui/badge";
-import { Progress } from "./ui/progress";
 
 interface AppSidebarProps {
   farms: Farm[];
@@ -38,7 +38,7 @@ interface AppSidebarProps {
   onToggleFarmStatus: (farmId: string) => void;
   reroutingPlan: OptimizeEnergyReroutingOutput | null;
   onHoverEntity: (id: string | null) => void;
-  simulationProgress: number;
+  simulationStatus: "analyzing" | "visualizing" | "paused";
 }
 
 const EntityCard = ({
@@ -79,13 +79,42 @@ const EntityCard = ({
   </Card>
 );
 
+const SimulationFooter = ({ status }: { status: AppSidebarProps["simulationStatus"] }) => {
+  let text = "Siguiente simulación en progreso...";
+  let showLoader = false;
+
+  switch (status) {
+    case "analyzing":
+      text = "Analizando la red...";
+      showLoader = true;
+      break;
+    case "visualizing":
+      text = "Mostrando plan de optimización...";
+      showLoader = false;
+      break;
+    case "paused":
+      text = "Pausa de simulación...";
+      showLoader = false;
+      break;
+  }
+
+  return (
+    <div className="flex items-center justify-center gap-2">
+      {showLoader && <Loader className="h-4 w-4 animate-spin" />}
+      <p className="text-xs text-muted-foreground text-center">
+        {text}
+      </p>
+    </div>
+  );
+};
+
 export const AppSidebar: FC<AppSidebarProps> = ({
   farms,
   batteries,
   onToggleFarmStatus,
   reroutingPlan,
   onHoverEntity,
-  simulationProgress,
+  simulationStatus,
 }) => {
   return (
     <div className="flex h-full flex-col">
@@ -190,10 +219,7 @@ export const AppSidebar: FC<AppSidebarProps> = ({
       </SidebarContent>
 
       <SidebarFooter className="border-t p-4 space-y-2">
-        <p className="text-xs text-muted-foreground text-center">
-          Siguiente simulación en progreso...
-        </p>
-        <Progress value={simulationProgress} />
+        <SimulationFooter status={simulationStatus} />
       </SidebarFooter>
     </div>
   );

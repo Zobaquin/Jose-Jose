@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { SidebarProvider, Sidebar } from '@/components/ui/sidebar';
 import { GridMap } from '@/components/grid-map';
 import {
@@ -20,11 +20,12 @@ import turfDistance from '@turf/distance';
 import { point } from '@turf/helpers';
 
 const NEARBY_RADIUS_KM = 10;
-const SIMULATION_INTERVAL_MS = 100000; // 10s visualization + 90s pause
 const VISUALIZATION_DURATION_MS = 10000; // 10s
-const PROGRESS_UPDATE_INTERVAL_MS = 100;
+const SIMULATION_PAUSE_MS = 90000; // 90s
 const DRAIN_INTERVAL_MS = 3000; // Battery drains every 3 seconds
 const DRAIN_AMOUNT = 2; // Battery drains by 2% each time
+
+type SimulationStatus = "analyzing" | "visualizing" | "paused";
 
 export function Dashboard() {
   const [farms, setFarms] = useState<Farm[]>(initialFarms);
@@ -36,8 +37,8 @@ export function Dashboard() {
     useState<OptimizeEnergyReroutingOutput | null>(null);
   const [showOptimizationNotification, setShowOptimizationNotification] = useState(false);
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
-  const [simulationProgress, setSimulationProgress] = useState(0);
-  
+  const [simulationStatus, setSimulationStatus] = useState<SimulationStatus>("paused");
+
   const { user } = useUser();
   const firestore = useFirestore();
 
@@ -202,56 +203,47 @@ export function Dashboard() {
       const result = await optimizeEnergyRerouting(input);
       setReroutingPlan(result);
       setShowOptimizationNotification(true);
-      setTimeout(() => {
-        setShowOptimizationNotification(false);
-      }, VISUALIZATION_DURATION_MS);
+      setSimulationStatus("visualizing");
     } catch (error) {
       console.error('AI optimization failed:', error);
+      setSimulationStatus("paused"); // Go back to paused on error
     }
   }, [farms, batteries, priorityLocations, nearbyFarms, nearbyBatteries]);
 
   useEffect(() => {
     let isMounted = true;
-    let simulationTimeout: NodeJS.Timeout | null = null;
-    let progressInterval: NodeJS.Timeout | null = null;
-  
-    const cleanup = () => {
-      isMounted = false;
-      if (simulationTimeout) clearTimeout(simulationTimeout);
-      if (progressInterval) clearInterval(progressInterval);
-    };
+    let simulationTimer: NodeJS.Timeout | null = null;
   
     const runSimulationCycle = async () => {
       if (!isMounted) return;
   
+      setSimulationStatus("analyzing");
       await handleSimulateDisruption();
   
       if (!isMounted) return;
   
-      setSimulationProgress(0);
-      const startTime = Date.now();
-      
-      progressInterval = setInterval(() => {
-        if (!isMounted) {
-          if(progressInterval) clearInterval(progressInterval);
-          return;
-        }
+      // Visualization phase
+      simulationTimer = setTimeout(() => {
+        if (!isMounted) return;
+        setShowOptimizationNotification(false);
+        setSimulationStatus("paused");
         
-        const elapsedTime = Date.now() - startTime;
-        const progress = Math.min(100, (elapsedTime / SIMULATION_INTERVAL_MS) * 100);
-        setSimulationProgress(progress);
-        
-        if (progress >= 100) {
-          if(progressInterval) clearInterval(progressInterval);
-          progressInterval = null;
-          simulationTimeout = setTimeout(runSimulationCycle, 0);
-        }
-      }, PROGRESS_UPDATE_INTERVAL_MS);
+        // Pause phase
+        simulationTimer = setTimeout(() => {
+          if (!isMounted) return;
+          runSimulationCycle();
+        }, SIMULATION_PAUSE_MS);
+
+      }, VISUALIZATION_DURATION_MS);
     };
   
-    simulationTimeout = setTimeout(runSimulationCycle, 5000);
+    // Start the first cycle after a short delay
+    simulationTimer = setTimeout(runSimulationCycle, 5000);
   
-    return cleanup;
+    return () => {
+      isMounted = false;
+      if (simulationTimer) clearTimeout(simulationTimer);
+    };
   }, [handleSimulateDisruption]);
 
 
@@ -286,7 +278,7 @@ export function Dashboard() {
             onToggleFarmStatus={handleToggleFarmStatus}
             reroutingPlan={reroutingPlan}
             onHoverEntity={setHoveredEntityId}
-            simulationProgress={simulationProgress}
+            simulationStatus={simulationStatus}
           />
         </Sidebar>
         <div className="flex flex-col h-screen overflow-hidden">
