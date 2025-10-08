@@ -192,17 +192,6 @@ export function ReportForm({ farms, batteries }: ReportFormProps) {
                 </FormItem>
               )}
             />
-
-             <FormItem>
-              <FormLabel>Reported By</FormLabel>
-              <FormControl>
-                <Input
-                  readOnly
-                  value={user?.email || "Loading..."}
-                  className="bg-muted"
-                />
-              </FormControl>
-             </FormItem>
           </CardContent>
           <CardFooter className="flex justify-end gap-2">
              <Button variant="outline" onClick={() => router.push('/')}>
