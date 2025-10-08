@@ -28,7 +28,7 @@ import {
   initiateEmailSignIn,
 } from "@/firebase/non-blocking-login";
 import { useToast } from "@/hooks/use-toast";
-import { createUserWithEmailAndPassword } from "firebase/auth";
+import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
 import { doc } from "firebase/firestore";
 
 const loginSchema = z.object({
@@ -81,13 +81,19 @@ export function Auth({ open, onOpenChange }: AuthProps) {
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
       
+      // Send verification email
+      await sendEmailVerification(user);
+
       const userDocRef = doc(firestore, "users", user.uid);
       await setDocumentNonBlocking(userDocRef, {
         id: user.uid,
         email: user.email,
       }, { merge: true });
 
-      toast({ title: "Registration Successful", description: "Your account has been created." });
+      toast({ 
+        title: "Registration Successful", 
+        description: "Your account has been created. Please check your email to verify your account." 
+      });
       onOpenChange(false);
     } catch (error: any) {
       console.error("Registration failed:", error);

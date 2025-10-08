@@ -19,6 +19,7 @@ import { collection, doc, orderBy, query, limit } from 'firebase/firestore';
 import turfDistance from '@turf/distance';
 import { point } from '@turf/helpers';
 import { ReportButton } from './report-button';
+import { VerifyEmailBanner } from './verify-email-banner';
 
 const NEARBY_RADIUS_KM = 10;
 const VISUALIZATION_DURATION_MS = 10000;
@@ -247,7 +248,7 @@ export function Dashboard() {
       console.error('AI optimization failed:', error);
       setSimulationStatus("paused"); // Go back to paused on error
     }
-  }, [farms, batteries, priorityLocations, nearbyFarms, nearbyBatteries]);
+  }, [farms, batteries, priorityLocations, nearbyFarms, nearbyBatteries, handleToggleFarmStatus]);
 
   useEffect(() => {
     let isMounted = true;
@@ -323,6 +324,7 @@ export function Dashboard() {
         <div className="flex flex-col h-screen overflow-hidden">
           <Header />
           <main className="flex-1 overflow-hidden relative">
+            {user && !user.emailVerified && <VerifyEmailBanner />}
             <GridMap
               farms={nearbyFarms}
               batteries={nearbyBatteries}
