@@ -1,11 +1,9 @@
 "use client";
 
-import { useForm, Controller } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useRouter } from "next/navigation";
-import { useUser, useFirestore, addDocumentNonBlocking } from "@/firebase";
-import { collection, serverTimestamp } from "firebase/firestore";
 import {
   Card,
   CardContent,
@@ -33,7 +31,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import type { Farm, Battery } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 
@@ -57,8 +54,6 @@ interface ReportFormProps {
 
 export function ReportForm({ farms, batteries }: ReportFormProps) {
   const router = useRouter();
-  const { user } = useUser();
-  const firestore = useFirestore();
   const { toast } = useToast();
 
   const form = useForm<ReportFormValues>({
@@ -68,38 +63,16 @@ export function ReportForm({ farms, batteries }: ReportFormProps) {
   const entityType = form.watch("entityType");
 
   async function onSubmit(data: ReportFormValues) {
-    if (!user || !firestore) {
-      toast({
-        variant: "destructive",
-        title: "Authentication Error",
-        description: "You must be logged in to submit a report.",
-      });
-      return;
-    }
-    
-    try {
-      const reportsCollection = collection(firestore, "reports");
-      await addDocumentNonBlocking(reportsCollection, {
-        ...data,
-        reportedBy: user.email,
-        userId: user.uid,
-        timestamp: serverTimestamp(),
-      });
+    // In a real app, you would submit this to your backend.
+    // For this simulation, we'll just show a toast and navigate away.
+    console.log("Simulated Report Submission:", data);
 
-      toast({
-        title: "Report Submitted",
-        description: "Thank you for your feedback. Navigating back to the map...",
-      });
+    toast({
+      title: "Report Submitted (Simulated)",
+      description: "Thank you for your feedback. Navigating back to the map...",
+    });
 
-      router.push("/");
-    } catch (error: any) {
-      console.error("Failed to submit report:", error);
-      toast({
-        variant: "destructive",
-        title: "Submission Failed",
-        description: error.message || "An unexpected error occurred.",
-      });
-    }
+    router.push("/");
   }
 
   return (
@@ -109,7 +82,7 @@ export function ReportForm({ farms, batteries }: ReportFormProps) {
           <CardHeader>
             <CardTitle>Submit a Report</CardTitle>
             <CardDescription>
-              Report an issue with a farm or battery.
+              Report an issue with a farm or battery. This is a simulated form.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">

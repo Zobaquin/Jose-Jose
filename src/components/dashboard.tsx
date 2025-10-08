@@ -8,24 +8,19 @@ import {
   initialBatteries,
   initialPriorityLocations,
 } from '@/lib/data';
-import type { Farm, Battery, PriorityLocation, UserProfile, Report, AISummary } from '@/lib/types';
+import type { Farm, Battery, PriorityLocation, Report, AISummary } from '@/lib/types';
 import { optimizeEnergyRerouting } from '@/ai/flows/optimize-energy-rerouting';
 import { summarizeReport } from '@/ai/flows/summarize-report';
 import type { OptimizeEnergyReroutingOutput } from '@/ai/flows/optimize-energy-rerouting';
 import { AppSidebar } from './app-sidebar';
 import { Header } from './header';
-import { useUser, useFirestore, useMemoFirebase, useDoc, useCollection } from '@/firebase';
-import { collection, doc, orderBy, query, limit } from 'firebase/firestore';
-import turfDistance from '@turf/distance';
-import { point } from '@turf/helpers';
 import { ReportButton } from './report-button';
-import { VerifyEmailBanner } from './verify-email-banner';
 
-const NEARBY_RADIUS_KM = 10;
 const VISUALIZATION_DURATION_MS = 10000;
-const SIMULATION_PAUSE_MS = 60000; 
-const DRAIN_INTERVAL_MS = 3000; // Battery drains every 3 seconds
-const DRAIN_AMOUNT = 2; // Battery drains by 2% each time
+const SIMULATION_PAUSE_MS = 60000;
+const DRAIN_INTERVAL_MS = 3000;
+const DRAIN_AMOUNT = 2;
+const REPORT_SIMULATION_INTERVAL_MS = 45000; // Every 45 seconds
 
 type SimulationStatus = "analyzing" | "visualizing" | "paused";
 
@@ -41,53 +36,6 @@ export function Dashboard() {
   const [hoveredEntityId, setHoveredEntityId] = useState<string | null>(null);
   const [simulationStatus, setSimulationStatus] = useState<SimulationStatus>("paused");
   const [aiSummary, setAiSummary] = useState<AISummary | null>(null);
-
-
-  const { user } = useUser();
-  const firestore = useFirestore();
-
-  const userProfileRef = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [user, firestore]);
-
-  const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
-  
-  const reportsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return query(collection(firestore, 'reports'), orderBy('timestamp', 'desc'), limit(1));
-  }, [firestore, user]);
-
-  const { data: latestReport } = useCollection<Report>(reportsQuery);
-
-  useEffect(() => {
-    if (latestReport && latestReport.length > 0 && user) {
-      const report = latestReport[0];
-
-      // Prevent processing the same report multiple times
-      if (aiSummary?.reportId === report.id) return;
-      
-      const entity = report.entityType === 'Farm'
-        ? farms.find(f => f.id === report.entityId)
-        : batteries.find(b => b.id === report.entityId);
-
-      if (entity) {
-        summarizeReport({
-          reportedBy: report.reportedBy,
-          entityType: report.entityType,
-          entityName: entity.name,
-          reportDescription: report.description,
-        }).then(result => {
-          setAiSummary({
-            reportId: report.id,
-            summary: result.summary,
-            location: entity.location
-          });
-        });
-      }
-    }
-  }, [latestReport, user, farms, batteries, aiSummary]);
-
 
   // Drain effect for batteries and locations
   useEffect(() => {
@@ -119,36 +67,6 @@ export function Dashboard() {
 
     return () => clearInterval(drainInterval);
   }, [batteries, priorityLocations]);
-
-  const nearbyFarms = useMemo(() => {
-    if (!userProfile?.homeLocation) return farms;
-    const userPoint = point([
-      userProfile.homeLocation.lng,
-      userProfile.homeLocation.lat,
-    ]);
-    return farms.filter(farm => {
-      const farmPoint = point([farm.location.lng, farm.location.lat]);
-      const distance = turfDistance(userPoint, farmPoint, {
-        units: 'kilometers',
-      });
-      return distance <= NEARBY_RADIUS_KM;
-    });
-  }, [userProfile, farms]);
-
-  const nearbyBatteries = useMemo(() => {
-    if (!userProfile?.homeLocation) return batteries;
-    const userPoint = point([
-      userProfile.homeLocation.lng,
-      userProfile.homeLocation.lat,
-    ]);
-    return batteries.filter(battery => {
-      const batteryPoint = point([battery.location.lng, battery.location.lat]);
-      const distance = turfDistance(userPoint, batteryPoint, {
-        units: 'kilometers',
-      });
-      return distance <= NEARBY_RADIUS_KM;
-    });
-  }, [userProfile, batteries]);
 
   const handleToggleFarmStatus = (farmId: string) => {
     let targetFarm: Farm | undefined;
@@ -210,16 +128,10 @@ export function Dashboard() {
 
     const disruptedLocation = 'Downtown Grid';
     const onlineFarms = simulatedFarms
-      .filter(f => f.status === 'online')
-      .filter(f =>
-        nearbyFarms.some(nearbyFarm => nearbyFarm.id === f.id)
-      );
+      .filter(f => f.status === 'online');
 
     const onlineBatteries = simulatedBatteries
-      .filter(b => b.status !== 'offline')
-      .filter(b =>
-        nearbyBatteries.some(nearbyBattery => nearbyBattery.id === b.id)
-      );
+      .filter(b => b.status !== 'offline');
 
     if (onlineFarms.length === 0) {
       return;
@@ -244,10 +156,11 @@ export function Dashboard() {
       setSimulationStatus("visualizing");
     } catch (error) {
       console.error('AI optimization failed:', error);
-      setSimulationStatus("paused"); // Go back to paused on error
+      setSimulationStatus("paused");
     }
-  }, [farms, batteries, priorityLocations, nearbyFarms, nearbyBatteries, handleToggleFarmStatus]);
+  }, [farms, batteries, priorityLocations]);
 
+  // Main simulation cycle for energy rerouting
   useEffect(() => {
     let isMounted = true;
   
@@ -261,36 +174,71 @@ export function Dashboard() {
   
       if (!isMounted) return;
 
-      const visualizationTimer = setTimeout(() => {
-        if (!isMounted) return;
-        setShowOptimizationNotification(false);
-        setSimulationStatus("paused");
-        
-        const pauseTimer = setTimeout(() => {
-          if (!isMounted) return;
-          runSimulationCycle();
-        }, SIMULATION_PAUSE_MS);
+      // Visualization phase
+      await new Promise(resolve => setTimeout(resolve, VISUALIZATION_DURATION_MS));
+      if (!isMounted) return;
 
-        // Store pauseTimer to clear it on unmount
-        // This part of logic could be improved if we store timers in a ref
-      }, VISUALIZATION_DURATION_MS);
+      // Pause phase
+      setShowOptimizationNotification(false);
+      setSimulationStatus("paused");
+      await new Promise(resolve => setTimeout(resolve, SIMULATION_PAUSE_MS));
+      if (!isMounted) return;
+      
+      runSimulationCycle();
     };
   
-    // Start the first cycle after a short delay
     const initialTimer = setTimeout(runSimulationCycle, 5000);
   
     return () => {
       isMounted = false;
-      // This cleanup is basic. For more complex scenarios, you'd want to manage timers more carefully.
       clearTimeout(initialTimer);
     };
   }, [handleSimulateDisruption]);
 
+  // Report simulation cycle
+  useEffect(() => {
+    let isMounted = true;
+
+    const simulateReport = async () => {
+        if (!isMounted) return;
+        const allEntities = [...farms, ...batteries];
+        const randomEntity = allEntities[Math.floor(Math.random() * allEntities.length)];
+        const entityType = 'capacity' in randomEntity ? 'Farm' : 'Battery';
+        const reportDescription = `Simulated issue: ${randomEntity.name} is showing fluctuating power levels.`;
+        
+        try {
+            const result = await summarizeReport({
+                reportedBy: "simulation@gridguard.dev",
+                entityType: entityType,
+                entityName: randomEntity.name,
+                reportDescription: reportDescription,
+            });
+
+            if (isMounted) {
+                setAiSummary({
+                    reportId: `sim-${Date.now()}`,
+                    summary: result.summary,
+                    location: randomEntity.location
+                });
+            }
+        } catch (error) {
+            console.error("AI report summarization failed:", error);
+        }
+    };
+
+    const reportInterval = setInterval(simulateReport, REPORT_SIMULATION_INTERVAL_MS);
+    // Run once at the beginning after a short delay
+    const initialReportTimer = setTimeout(simulateReport, 7000);
+
+    return () => {
+        isMounted = false;
+        clearInterval(reportInterval);
+        clearTimeout(initialReportTimer);
+    };
+  }, [farms, batteries]);
+
 
   const center = useMemo(() => {
-    if (userProfile?.homeLocation) {
-      return userProfile.homeLocation;
-    }
     const allLocations = [
       ...farms.map(f => f.location),
       ...batteries.map(b => b.location),
@@ -306,15 +254,15 @@ export function Dashboard() {
       allLocations.reduce((sum, loc) => sum + loc.lng, 0) /
       allLocations.length;
     return { lat: avgLat, lng: avgLng };
-  }, [farms, batteries, priorityLocations, userProfile]);
+  }, [farms, batteries, priorityLocations]);
 
   return (
     <SidebarProvider>
       <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] h-screen w-full bg-background">
         <Sidebar>
           <AppSidebar
-            farms={nearbyFarms}
-            batteries={nearbyBatteries}
+            farms={farms}
+            batteries={batteries}
             onToggleFarmStatus={handleToggleFarmStatus}
             reroutingPlan={reroutingPlan}
             onHoverEntity={setHoveredEntityId}
@@ -324,15 +272,13 @@ export function Dashboard() {
         <div className="flex flex-col h-screen overflow-hidden">
           <Header />
           <main className="flex-1 overflow-hidden relative">
-            {user && !user.emailVerified && <VerifyEmailBanner />}
             <GridMap
-              farms={nearbyFarms}
-              batteries={nearbyBatteries}
+              farms={farms}
+              batteries={batteries}
               priorityLocations={priorityLocations}
               reroutingPlan={reroutingPlan}
               center={center}
               hoveredEntityId={hoveredEntityId}
-              homeLocation={userProfile?.homeLocation}
               showOptimizationNotification={showOptimizationNotification}
               aiSummary={aiSummary}
               onCloseAiSummary={() => setAiSummary(null)}

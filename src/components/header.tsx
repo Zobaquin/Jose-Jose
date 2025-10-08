@@ -2,7 +2,6 @@
 
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Zap } from "lucide-react";
-import { UserButton } from "./user-button";
 
 export function Header() {
   return (
@@ -19,7 +18,6 @@ export function Header() {
           Real-time energy grid monitoring and AI-powered optimization.
         </p>
       </div>
-      <UserButton />
     </header>
   );
 }

@@ -32,13 +32,6 @@ export interface PriorityLocation {
   powerLevel: number; // percentage
 }
 
-export interface UserProfile {
-  id: string;
-  email: string;
-  address?: string;
-  homeLocation?: Location;
-}
-
 export interface Report {
     id: string;
     entityType: 'Farm' | 'Battery';
